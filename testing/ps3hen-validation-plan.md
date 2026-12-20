@@ -93,3 +93,6 @@ Detenerse y no probar otra variante si:
 ## Próximo paso
 
 Inspeccionar el PKG/SELF observable con PkgLens en Windows. Solo después decidir si está listo para una instalación controlada en PS3HEN.
+
+## Incidente de compilación observable y corrección
+El primer run observable falló en enlace porque el Makefile no enlazaba los import stubs `libsysfs` y `libsysmodule`. Se corrigió añadiendo `-lsysfs -lsysmodule -llv2` y solicitando `sysModuleLoad(SYSMODULE_FS)` antes de usar sysFs. La recompilación está en cola en [run 50678590295](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50678590295).

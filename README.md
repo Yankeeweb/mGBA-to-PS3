@@ -31,6 +31,8 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 - [JIT y memoria ejecutable](architecture/jit.md)
 - [Pruebas en PS3HEN y RPCS3](testing/platform-validation.md)
 - [Entorno Windows](build/windows.md)
+- [Auditoría de toolchain y CI PPU](build/toolchain-audit.md)
+- [Prueba mínima PPU/SELF/PKG](tests/ps3-smoke/README.md)
 
 ## Principios de ingeniería
 

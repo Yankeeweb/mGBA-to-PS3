@@ -49,12 +49,13 @@
 - PyKG v0.1.5 no se seleccionó como primera opción porque su propio README advierte que los PKG homebrew no fueron probados y que puede faltar tratamiento de EBOOT.
 - Informe: [`research/pkg-inspection-tools.md`](research/pkg-inspection-tools.md).
 - PkgLens todavía no se ejecutó contra nuestros artefactos; su compatibilidad con este PKG concreto sigue pendiente.
+- Se fijó PS3HEN en una PS3 Super Slim como único entorno de ejecución disponible; no se dependerá de RPCS3. El plan de validación física controlada está en [`testing/ps3hen-validation-plan.md`](testing/ps3hen-validation-plan.md).
 
 ## No realizado todavía
 - No se ha compilado una build propia de mGBA desde este repositorio; solo se compiló el programa mínimo de smoke test.
-- Se generaron PKG de prueba con PSL1GHT, pero no se instalaron ni ejecutaron en RPCS3 o PS3HEN.
+- Se generaron PKG de prueba con PSL1GHT, pero no se instalaron ni ejecutaron en PS3HEN.
 - No se ha modificado el código de mGBA ni se han incorporado parches externos.
-- La CI remota ya compiló correctamente un ELF PPU mínimo y generó SELF/PKG de prueba. Ejecución verificada: [Actions 50668389837](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50668389837). Aún no se probó en RPCS3 ni en PS3 real.
+- La CI remota compiló correctamente un ELF PPU mínimo y generó SELF/PKG de prueba. La inspección estática de una ejecución posterior está documentada en [`testing/artifact-inspection-2026-12-20.md`](testing/artifact-inspection-2026-12-20.md). Aún no se instaló ni ejecutó en PS3HEN.
 - No se han vuelto a ejecutar los tests de los parches ni las pruebas de JIT/SPU en hardware propio.
 - No se ha probado una rutina JIT propia ni se ha reproducido la prueba de memoria ejecutable en nuestra PS3.
 

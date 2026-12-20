@@ -21,4 +21,4 @@ El workflow `.github/workflows/ps3-ppu-smoke.yml` descarga el bundle Linux de ps
 
 La CI comprueba que los archivos existan y publica ELF, SELF, ambos PKG y logs. Esto no demuestra que el SELF arranque en RPCS3 ni en una PS3 real, ni que los PKG puedan instalarse correctamente. Tampoco equivale a una prueba de compatibilidad con PS3HEN.
 
-El siguiente paso es inspeccionar los metadatos y el contenido del paquete y probar el SELF en RPCS3. No instalar el PKG en PS3HEN hasta completar esas validaciones.
+El siguiente paso es inspeccionar los metadatos y el contenido del paquete en Windows. Como el único entorno de ejecución disponible es una PS3 Super Slim con HEN, la validación posterior será una instalación controlada en esa consola; no se presupone disponibilidad de RPCS3. Consultar `testing/ps3hen-validation-plan.md` y no instalar el PKG hasta completar la inspección.

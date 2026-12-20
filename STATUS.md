@@ -17,7 +17,8 @@
 - `research/ps3gba-submodules.md`: SHA del submódulo, build pipeline, toolchains y estructura.
 - `research/patch-audit.md`: revisión individual de los seis parches.
 - `architecture/spu-renderer.md`: diseño del renderer PPU/SPU, protocolo, DMA y estrategia de validación.
-- `build/toolchain-audit.md`: auditoría de PSL1GHT, ps3toolchain, ps3libraries, alternativas Windows y plan de ELF/SELF/PKG.
+- `build/toolchain-audit.md`: auditoría de PSL1GHT, ps3toolchain, ps3libraries, alternativas Windows y primera implementación de CI.
+- `.github/workflows/ps3-ppu-smoke.yml` y `tests/ps3-smoke/`: primera prueba automatizada de compilación PPU, sin emulación ni gráficos.
 
 ## Decisiones técnicas provisionales
 - Mantener mGBA upstream como referencia funcional y fijar cada revisión por SHA.
@@ -37,10 +38,10 @@
 - Resultados de pruebas citados en las descripciones de los parches de ps3gba.
 
 ## No realizado todavía
-- No se ha compilado una build propia desde este repositorio.
+- No se ha compilado una build propia de mGBA desde este repositorio; el smoke test PPU recién incorporado todavía no tiene resultado de CI verificado.
 - No se ha probado un PKG generado por este proyecto.
 - No se ha modificado el código de mGBA ni se han incorporado parches externos.
-- No se ha confirmado una compilación reproducible desde Windows. La auditoría de toolchain identifica GitHub Actions Linux con el SDK precompilado como ruta preferida; ver `build/toolchain-audit.md`.
+- Se incorporó un workflow de GitHub Actions para compilar un ELF PPU mínimo desde el SDK Linux precompilado. La ejecución y el resultado de Actions todavía deben verificarse; ver `build/toolchain-audit.md`.
 - No se han vuelto a ejecutar los tests de los parches ni las pruebas de JIT/SPU en hardware propio.
 - No se ha probado una rutina JIT propia ni se ha reproducido la prueba de memoria ejecutable en nuestra PS3.
 

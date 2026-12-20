@@ -17,7 +17,7 @@ CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
 CFLAGS := -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
 CXXFLAGS := $(CFLAGS)
-LDFLAGS := $(MACHDEP) -Wl,-Map,$(notdir $@).map
+LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map
 LIBS := -lsysutil -lrt -llv2
 LIBDIRS :=
 
@@ -39,8 +39,9 @@ endif
 export OFILES := $(addsuffix .o,$(BINFILES)) $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(sFILES:.s=.o) $(SFILES:.S=.o)
 export INCLUDE := $(foreach dir,$(INCLUDES), -I$(CURDIR)/$(dir)) $(LIBPSL1GHT_INC) -I$(CURDIR)/$(BUILD)
 export LIBPATHS := $(LIBPSL1GHT_LIB)
-.PHONY: all clean
+.PHONY: all pkg clean
 all: $(BUILD)
+pkg: $(TARGET).pkg
 $(BUILD):
 	@mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $(OUTPUT).elf

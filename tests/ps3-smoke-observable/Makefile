@@ -16,7 +16,7 @@ CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS := -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
 CXXFLAGS := $(CFLAGS)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map
-LIBS := -llv2
+LIBS := -lsysfs -lsysmodule -llv2
 LIBDIRS :=
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))

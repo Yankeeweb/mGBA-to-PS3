@@ -224,7 +224,7 @@ El workflow:
 
 La verificación de arquitectura es estática. Un build exitoso no demuestra todavía que el ejecutable arranque en RPCS3 ni en PS3 real. El workflow tampoco produce SELF ni PKG.
 
-**Estado de ejecución:** el workflow quedó publicado y se espera su primera ejecución automática tras el push; no se registra éxito hasta inspeccionar el resultado real de Actions.
+**Estado de ejecución inicial:** la primera ejecución del workflow fue completada con éxito; los resultados detallados y sus límites están registrados en la sección 8.
 
 
 ## 8. Resultado de la primera CI y empaquetado

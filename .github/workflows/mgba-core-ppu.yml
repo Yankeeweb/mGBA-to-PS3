@@ -51,6 +51,8 @@ jobs:
           git clone --filter=blob:none https://github.com/mgba-emu/mgba.git mgba
           git -C mgba checkout 52de910807c0178d6cfb088aa350952569e8f08f
           echo "MGBA_COMMIT=$(git -C mgba rev-parse HEAD)" >> "$GITHUB_ENV"
+          # Generic is intentional for PSL1GHT; add the FD backend explicitly because upstream CMake only selects it for UNIX/WIN32.
+          sed -i '/^set(CORE_VFS_SRC /a list(APPEND CORE_VFS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/util/vfs/vfs-fd.c)' mgba/CMakeLists.txt
       - name: Configure PPU CMake toolchain
         shell: bash
         run: |
@@ -62,7 +64,7 @@ jobs:
           set(CMAKE_CXX_COMPILER "${PS3DEV}/ppu/bin/ppu-g++")
           set(CMAKE_AR "${PS3DEV}/ppu/bin/ppu-ar" CACHE FILEPATH "")
           set(CMAKE_RANLIB "${PS3DEV}/ppu/bin/ppu-ranlib" CACHE FILEPATH "")
-          set(PS3_FLAGS "-U__STRICT_ANSI__ -DPATH_MAX=4096 -mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -I${PS3DEV}/ppu/include -DCOLOR_16_BIT -DCOLOR_5_6_5")
+          set(PS3_FLAGS "-U__STRICT_ANSI__ -DPATH_MAX=4096 -mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -I${PS3DEV}/ppu/include -DCOLOR_16_BIT -DCOLOR_5_6_5 -DENABLE_VFS_FD")
           set(CMAKE_C_FLAGS_INIT "${PS3_FLAGS}")
           set(CMAKE_CXX_FLAGS_INIT "${PS3_FLAGS}")
           set(CMAKE_FIND_ROOT_PATH ${PS3DEV}/ppu ${PS3DEV}/portlibs/ppu)

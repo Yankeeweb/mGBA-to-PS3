@@ -225,3 +225,28 @@ El workflow:
 La verificación de arquitectura es estática. Un build exitoso no demuestra todavía que el ejecutable arranque en RPCS3 ni en PS3 real. El workflow tampoco produce SELF ni PKG.
 
 **Estado de ejecución:** el workflow quedó publicado y se espera su primera ejecución automática tras el push; no se registra éxito hasta inspeccionar el resultado real de Actions.
+
+
+## 8. Resultado de la primera CI y empaquetado
+
+**Ejecución verificada:** [GitHub Actions run 50668389837](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50668389837), commit `40eb261bd24bb06fee599154e1d1e20578cf9682`, conclusión `success`.
+
+Pasos completados:
+- Descarga y verificación SHA-256 del bundle PS3DEV.
+- Checkout de PSL1GHT fijado.
+- Instalación de PSL1GHT, incluidas herramientas PPU/SPU y utilidades.
+- Compilación del programa PPU mínimo.
+- Validación de ELF64, big-endian, PowerPC64.
+- Generación de SELF y de ambos contenedores PKG mediante reglas PSL1GHT.
+- Publicación del artefacto de CI.
+
+Datos del ELF observados en el log:
+- GCC PPU: 13.2.0.
+- Formato: ELF 64-bit MSB executable.
+- ABI: Power ELF V1 (ELFv1).
+- Entry point reportado: `0x10000000`.
+- Enlace estático.
+
+El log confirma que se generaron `mgba_ps3_smoke.self`, `mgba_ps3_smoke.pkg` y `mgba_ps3_smoke.gnpdrm.pkg`; el workflow exige que los dos PKG existan y los adjunta al artefacto. El artefacto publicado tiene ID `17383407179`, tamaño 362,471 bytes y SHA-256 `0a4b64cb1922964012ddec4b31d8b6982407d8d1b9b488af4560d38988ec38e7`.
+
+**Límite de esta evidencia:** se verificó compilación, formato ELF y creación de contenedores. No se inspeccionó su instalación, no se lanzó el SELF en RPCS3 y no se instaló el PKG en PS3HEN. La siguiente prueba debe ser de ejecución controlada, no de emulación GBA todavía.

@@ -13,6 +13,7 @@
 - El objetivo de hardware de este proyecto es una PS3 Super Slim con HEN; el entorno de desarrollo preferido es Windows.
 
 ## Auditorías incorporadas
+- `architecture/jit-audit.md`: cobertura ARM/Thumb, ABI PPU, precisión de ciclos, caché ejecutable, invalidación y self-check diferencial.
 - `research/ps3gba-submodules.md`: SHA del submódulo, build pipeline, toolchains y estructura.
 - `research/patch-audit.md`: revisión individual de los seis parches.
 - `architecture/spu-renderer.md`: diseño del renderer PPU/SPU, protocolo, DMA y estrategia de validación.
@@ -24,6 +25,7 @@
 - Priorizar la corrección big-endian de IPS/UPS/BPS antes de optimizaciones de rendimiento.
 - No asumir que Docker es requisito final para el usuario: auditar una ruta reproducible desde Windows antes de adoptarlo.
 - Mantener siempre una ruta PPU de fallback y comparar PPU/SPU si se implementa el renderer SPU.
+- No implementar JIT en el primer hito jugable: primero intérprete estable; después microprueba de memoria ejecutable y JIT Thumb mínimo con self-check.
 
 ## Afirmaciones que requieren reproducción independiente
 - Rendimiento/FPS anunciados por autores.
@@ -39,6 +41,7 @@
 - No se ha modificado el código de mGBA ni se han incorporado parches externos.
 - No se ha confirmado una compilación reproducible desde Windows.
 - No se han vuelto a ejecutar los tests de los parches ni las pruebas de JIT/SPU en hardware propio.
+- No se ha probado una rutina JIT propia ni se ha reproducido la prueba de memoria ejecutable en nuestra PS3.
 
 ## Registro de pruebas
 Añadir una entrada por cada prueba con: fecha, commit, toolchain, plataforma (RPCS3/PS3 real), versión HEN/CFW, ROM de prueba y hash, configuración, resultado y log.

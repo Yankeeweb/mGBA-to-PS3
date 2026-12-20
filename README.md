@@ -33,6 +33,8 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 - [Entorno Windows](build/windows.md)
 - [Auditoría de toolchain y CI PPU](build/toolchain-audit.md)
 - [Prueba mínima PPU/SELF/PKG](tests/ps3-smoke/README.md)
+- [Inspección estática del primer artifact SELF/PKG](testing/artifact-inspection-2026-12-20.md)
+- [Herramientas para inspeccionar PKG y SELF](research/pkg-inspection-tools.md)
 
 ## Principios de ingeniería
 

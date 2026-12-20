@@ -2,7 +2,7 @@
 
 Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, con prioridad en PS3HEN y un flujo de trabajo desde Windows.
 
-> Estado: fase de auditoría y establecimiento de una base reproducible. Este repositorio no contiene todavía un port propio ni afirma que una compilación propia haya sido probada en hardware.
+> Estado: fase de auditoría y validación incremental del toolchain. Este repositorio no contiene todavía un port propio ni afirma que una compilación propia haya sido probada en hardware.
 
 ## Objetivos
 
@@ -29,11 +29,12 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 - [mGBA upstream](research/upstream-mgba.md)
 - [Arquitectura Cell/PS3](architecture/cell.md)
 - [JIT y memoria ejecutable](architecture/jit.md)
-- [Pruebas en PS3HEN y RPCS3](testing/platform-validation.md)
+- [Pruebas en PS3HEN](testing/platform-validation.md)
 - [Plan de validación con PS3HEN](testing/ps3hen-validation-plan.md)
 - [Entorno Windows](build/windows.md)
 - [Auditoría de toolchain y CI PPU](build/toolchain-audit.md)
-- [Prueba mínima PPU/SELF/PKG](tests/ps3-smoke/README.md)
+- [Smoke test PPU baseline](tests/ps3-smoke/README.md)
+- [Smoke test PPU observable](tests/ps3-smoke-observable/README.md)
 - [Inspección estática del primer artifact SELF/PKG](testing/artifact-inspection-2026-12-20.md)
 - [Herramientas para inspeccionar PKG y SELF](research/pkg-inspection-tools.md)
 
@@ -47,4 +48,4 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 
 ## Estado
 
-La primera etapa es una auditoría técnica/documental. La implementación propia comenzará después de fijar una revisión concreta de mGBA, reproducir el entorno de compilación y verificar qué partes de ps3gba pueden reutilizarse legal y técnicamente.
+La primera etapa es una auditoría técnica/documental. Ya existe una CI PPU que genera ELF/SELF/PKG de prueba y una variante observable separada que intenta dejar un registro mediante sysFs. El siguiente umbral es compilar e inspeccionar ese nuevo artifact; todavía no hay una prueba de ejecución en PS3HEN ni una build propia de mGBA.

@@ -57,8 +57,8 @@ jobs:
         run: |
           "$PS3DEV/ppu/bin/ppu-gcc" --version | head -n 1
           "$PS3DEV/ppu/bin/ppu-g++" --version | head -n 1
-          "$PS3DEV/bin/make_self" --help >/dev/null
-          "$PS3DEV/bin/pkg" --help >/dev/null || true
+          test -x "$PS3DEV/bin/make_self"
+          test -x "$PS3DEV/bin/pkg"
 
       - name: Build minimal PPU ELF
         shell: bash

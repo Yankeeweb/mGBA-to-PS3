@@ -71,3 +71,11 @@
 
 ## Registro de pruebas
 Añadir una entrada por cada prueba con: fecha, commit, toolchain, plataforma (PS3 real), versión HEN, ROM de prueba y hash (si aplica), configuración, resultado y log.
+
+
+## Corrección del primer enlace observable
+- Run [50676516389](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50676516389) terminó en fallo: `sysFsOpen`, `sysFsWrite` y `sysFsClose` quedaron indefinidas en el enlace.
+- La causa fue omitir las bibliotecas de import stubs `libsysfs` y `libsysmodule`; PSL1GHT sí las construye e instala durante `make`/`make install`.
+- Se corrigió el Makefile para enlazar `-lsysfs -lsysmodule -llv2`, y el programa carga `SYSMODULE_FS` antes de invocar sysFs.
+- Corrección en commits `eac1c2f51732445b0f7260d5e922c4a3e87b53b5` y `4c62db444759ef45576db9ef8326e7eca7d66243`.
+- Nuevo run [50678590295](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50678590295) está en cola; no hay artifact corregido todavía.

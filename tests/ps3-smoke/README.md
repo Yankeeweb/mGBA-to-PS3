@@ -10,7 +10,7 @@ Con PS3DEV y PSL1GHT instalados:
 
     make -C tests/ps3-smoke
 
-El resultado esperado es mgba_ps3_smoke.elf en este directorio.
+El resultado esperado es mgba_ps3_smoke.elf en este directorio. Para generar los contenedores de prueba, ejecutar:\n\n    make -C tests/ps3-smoke pkg\n\nEsto genera mgba_ps3_smoke.self, mgba_ps3_smoke.pkg y mgba_ps3_smoke.gnpdrm.pkg mediante las reglas de PSL1GHT. La CI comprueba que los dos archivos PKG existan; no certifica su instalación ni su ejecución en una consola.
 
 ## CI
 

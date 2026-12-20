@@ -15,7 +15,7 @@
 
 - `research/ps3gba-submodules.md`: submódulos y estructura de referencia.
 - `research/patch-audit.md`: alcance y riesgos de seis parches.
-- `research/ppu-core-source-audit-2026-12-20.md`: auditoría nueva del Makefile, CMake toolchain y fuentes de mGBA.
+- `research/ppu-core-source-audit-2026-12-20.md`: auditoría del Makefile, CMake toolchain y fuentes de mGBA.\n- `research/ppu-build-risk-audit-2026-12-20.md`: riesgos del VFS FD, threading y selección de fuentes en Generic.\n- `.github/workflows/mgba-core-ppu.yml`: nuevo build aislado de `libmgba.a` PPU; primera ejecución en cola, todavía sin resultado.
 - `architecture/mgba-ppu-integration-plan.md`: etapas de integración.
 - `architecture/jit-audit.md`: cobertura ARM/Thumb, ABI, precisión y riesgos del JIT.
 - `architecture/spu-renderer.md`: diseño y riesgos del renderer SPU.

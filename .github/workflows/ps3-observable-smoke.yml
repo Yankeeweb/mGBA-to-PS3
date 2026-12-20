@@ -1,0 +1,87 @@
+name: PS3 observable PPU smoke build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/ps3-observable-smoke.yml"
+      - "tests/ps3-smoke-observable/**"
+  pull_request:
+    paths:
+      - ".github/workflows/ps3-observable-smoke.yml"
+      - "tests/ps3-smoke-observable/**"
+
+permissions:
+  contents: read
+
+jobs:
+  observable-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev
+      - name: Download pinned PS3DEV SDK bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          test -x ps3dev/ppu/bin/ppu-gcc
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Checkout pinned PSL1GHT revision
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+      - name: Install PSL1GHT
+        working-directory: psl1ght-src
+        run: |
+          make install-ctrl
+          make
+          make install
+      - name: Build observable PPU ELF
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C tests/ps3-smoke-observable 2>&1 | tee observable-build.log
+          test -s tests/ps3-smoke-observable/mgba_ps3_observable_smoke.elf
+          cp tests/ps3-smoke-observable/mgba_ps3_observable_smoke.elf .
+          file mgba_ps3_observable_smoke.elf
+          readelf -h mgba_ps3_observable_smoke.elf | tee observable-elf-header.txt
+          grep -q "ELF64" observable-elf-header.txt
+          grep -q "2's complement, big endian" observable-elf-header.txt
+          grep -q "PowerPC64" observable-elf-header.txt
+      - name: Package observable smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C tests/ps3-smoke-observable pkg 2>&1 | tee observable-package.log
+          test -s tests/ps3-smoke-observable/mgba_ps3_observable_smoke.self
+          test -s tests/ps3-smoke-observable/mgba_ps3_observable_smoke.pkg
+          test -s tests/ps3-smoke-observable/mgba_ps3_observable_smoke.gnpdrm.pkg
+          cp tests/ps3-smoke-observable/mgba_ps3_observable_smoke.self .
+          cp tests/ps3-smoke-observable/mgba_ps3_observable_smoke.pkg .
+          cp tests/ps3-smoke-observable/mgba_ps3_observable_smoke.gnpdrm.pkg .
+      - name: Upload observable artifacts and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-observable-smoke-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            mgba_ps3_observable_smoke.elf
+            mgba_ps3_observable_smoke.self
+            mgba_ps3_observable_smoke.pkg
+            mgba_ps3_observable_smoke.gnpdrm.pkg
+            observable-elf-header.txt
+            observable-build.log
+            observable-package.log
+            tests/ps3-smoke-observable/Makefile
+            tests/ps3-smoke-observable/source/main.c

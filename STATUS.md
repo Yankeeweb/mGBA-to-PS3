@@ -37,6 +37,13 @@
 - Compatibilidad de juegos y periféricos.
 - Resultados de pruebas citados en las descripciones de los parches de ps3gba.
 
+## Inspección estática de artefactos (2026-12-20)
+- Se descargó e inspeccionó el artifact de la CI del commit `98148aa7e025f3216d96a32cc1e063928ea1248c` (run [50669643628](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50669643628), artifact `17383657513`).
+- Se verificó el SHA-256 del ZIP contra el digest publicado por GitHub, la presencia de ELF/SELF/PKG y sus cabeceras básicas.
+- El ELF es ELF64 big-endian PowerPC64, ABI ELFv1. Se contrastó el entry point con `lv2.ld` y `crt0.S` de la revisión PSL1GHT fijada por CI; la dirección en `.rodata` corresponde al descriptor `_start` de ELFv1.
+- Se documentó por qué los dos PKG difieren: PSL1GHT copia el paquete generado y finaliza la variante `.gnpdrm.pkg` con `package_finalize`.
+- Informe: [`testing/artifact-inspection-2026-12-20.md`](testing/artifact-inspection-2026-12-20.md).
+
 ## No realizado todavía
 - No se ha compilado una build propia de mGBA desde este repositorio; solo se compiló el programa mínimo de smoke test.
 - Se generaron PKG de prueba con PSL1GHT, pero no se instalaron ni ejecutaron en RPCS3 o PS3HEN.

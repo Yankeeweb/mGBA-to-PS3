@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 **Fecha de actualización:** 2026-12-20  
-**Fase:** auditoría técnica y preparación de una línea base.
+**Fase:** auditoría técnica y validación incremental del toolchain PPU.
 
 ## Hechos confirmados en esta etapa
 - Existe un proyecto público llamado [Khoxle21/ps3gba](https://github.com/Khoxle21/ps3gba) que adapta mGBA a PS3.
@@ -18,7 +18,8 @@
 - `research/patch-audit.md`: revisión individual de los seis parches.
 - `architecture/spu-renderer.md`: diseño del renderer PPU/SPU, protocolo, DMA y estrategia de validación.
 - `build/toolchain-audit.md`: auditoría de PSL1GHT, ps3toolchain, ps3libraries, alternativas Windows y primera implementación de CI.
-- `.github/workflows/ps3-ppu-smoke.yml` y `tests/ps3-smoke/`: compilación PPU verificada, validación ELF y generación de SELF/PKG de prueba.
+- `.github/workflows/ps3-ppu-smoke.yml` y `tests/ps3-smoke/`: compilación PPU verificada, validación ELF y generación de SELF/PKG de baseline.
+- `.github/workflows/ps3-observable-smoke.yml` y `tests/ps3-smoke-observable/`: variante independiente que añade escritura de un registro mediante LV2 sysFs. Su compilación CI está pendiente.
 
 ## Decisiones técnicas provisionales
 - Mantener mGBA upstream como referencia funcional y fijar cada revisión por SHA.
@@ -28,6 +29,7 @@
 - No asumir que Docker es requisito final para el usuario: auditar una ruta reproducible desde Windows antes de adoptarlo.
 - Mantener siempre una ruta PPU de fallback y comparar PPU/SPU si se implementa el renderer SPU.
 - No implementar JIT en el primer hito jugable: primero intérprete estable; después microprueba de memoria ejecutable y JIT Thumb mínimo con self-check.
+- Mantener el smoke test original como baseline inalterada; la prueba observable usa APPID separado y no inicializa sysutil/RSX/audio.
 
 ## Afirmaciones que requieren reproducción independiente
 - Rendimiento/FPS anunciados por autores.
@@ -46,18 +48,26 @@
 
 ## Herramientas de inspección PKG/SELF (2026-12-20)
 - Se auditó estáticamente PkgLens v1.1.0 como candidato para inspección de solo lectura: parser PS3 PKG, distinción debug/retail, PARAM.SFO, tabla de entradas, verificación estructural y parser SELF.
-- PyKG v0.1.5 no se seleccionó como primera opción porque su propio README advierte que los PKG homebrew no fueron probados y que puede faltar tratamiento de EBOOT.
+- PyKG v0.1.5 no se seleccionó como primera opción porque su README advierte que los PKG homebrew no fueron probados y que puede faltar tratamiento de EBOOT.
 - Informe: [`research/pkg-inspection-tools.md`](research/pkg-inspection-tools.md).
 - PkgLens todavía no se ejecutó contra nuestros artefactos; su compatibilidad con este PKG concreto sigue pendiente.
-- Se fijó PS3HEN en una PS3 Super Slim como único entorno de ejecución disponible; no se dependerá de RPCS3. El plan de validación física controlada está en [`testing/ps3hen-validation-plan.md`](testing/ps3hen-validation-plan.md).
+- Se fijó PS3HEN en una PS3 Super Slim como único entorno de ejecución disponible; no se dependerá de RPCS3. Plan: [`testing/ps3hen-validation-plan.md`](testing/ps3hen-validation-plan.md).
+
+## Segunda prueba observable
+- Se revisó en PSL1GHT commit `89e42a743c40e42d0aa236f50445901b38e8d52d` la cabecera `ppu/include/lv2/sysfs.h`: declara `sysFsOpen`, `sysFsWrite`, `sysFsClose` y los flags `SYS_O_CREAT`/`SYS_O_TRUNC`.
+- Se añadió una segunda prueba aislada que intenta escribir `/dev_hdd0/tmp/mgba_ps3_observable_smoke.txt`; no depende de inicialización de sysutil y no toca RSX/audio.
+- La existencia y permisos efectivos de esa ruta desde PS3HEN no están confirmados; la prueba lo verificará empíricamente. El archivo está en un directorio temporal, no es almacenamiento persistente garantizado.
+- APPID nuevo: `MGBA00002`; baseline conserva `MGBA00001`.
+- Workflow: [`.github/workflows/ps3-observable-smoke.yml`](.github/workflows/ps3-observable-smoke.yml).
 
 ## No realizado todavía
-- No se ha compilado una build propia de mGBA desde este repositorio; solo se compiló el programa mínimo de smoke test.
-- Se generaron PKG de prueba con PSL1GHT, pero no se instalaron ni ejecutaron en PS3HEN.
+- No se ha compilado una build propia de mGBA desde este repositorio; solo los smoke tests PPU.
+- El nuevo workflow observable aún no ha sido comprobado como exitoso.
+- No se han inspeccionado los PKG/SELF de la variante observable con PkgLens.
+- No se instalaron ni ejecutaron los PKG en PS3HEN.
 - No se ha modificado el código de mGBA ni se han incorporado parches externos.
-- La CI remota compiló correctamente un ELF PPU mínimo y generó SELF/PKG de prueba. La inspección estática de una ejecución posterior está documentada en [`testing/artifact-inspection-2026-12-20.md`](testing/artifact-inspection-2026-12-20.md). Aún no se instaló ni ejecutó en PS3HEN.
 - No se han vuelto a ejecutar los tests de los parches ni las pruebas de JIT/SPU en hardware propio.
 - No se ha probado una rutina JIT propia ni se ha reproducido la prueba de memoria ejecutable en nuestra PS3.
 
 ## Registro de pruebas
-Añadir una entrada por cada prueba con: fecha, commit, toolchain, plataforma (RPCS3/PS3 real), versión HEN/CFW, ROM de prueba y hash, configuración, resultado y log.
+Añadir una entrada por cada prueba con: fecha, commit, toolchain, plataforma (PS3 real), versión HEN, ROM de prueba y hash (si aplica), configuración, resultado y log.

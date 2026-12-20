@@ -1,0 +1,94 @@
+name: PS3 PPU smoke build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/ps3-ppu-smoke.yml"
+      - "tests/ps3-smoke/**"
+  pull_request:
+    paths:
+      - ".github/workflows/ps3-ppu-smoke.yml"
+      - "tests/ps3-smoke/**"
+
+permissions:
+  contents: read
+
+jobs:
+  ppu-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev
+
+      - name: Download pinned PS3DEV SDK bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          test -x ps3dev/ppu/bin/ppu-gcc
+          test -f ps3dev/portlibs/ppu/lib/libz.a
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+
+      - name: Checkout pinned PSL1GHT revision
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+
+      - name: Install PSL1GHT
+        working-directory: psl1ght-src
+        run: |
+          make install-ctrl
+          make
+          make install
+
+      - name: Report toolchain versions
+        run: |
+          "$PS3DEV/ppu/bin/ppu-gcc" --version | head -n 1
+          "$PS3DEV/ppu/bin/ppu-g++" --version | head -n 1
+          "$PS3DEV/bin/make_self" --help >/dev/null
+          "$PS3DEV/bin/pkg" --help >/dev/null || true
+
+      - name: Build minimal PPU ELF
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C tests/ps3-smoke 2>&1 | tee ppu-smoke-build.log
+          test -s tests/ps3-smoke/mgba_ps3_smoke.elf
+          cp tests/ps3-smoke/mgba_ps3_smoke.elf .
+          find tests/ps3-smoke -maxdepth 2 -type f -print
+
+      - name: Validate ELF architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          file mgba_ps3_smoke.elf
+          readelf -h mgba_ps3_smoke.elf | tee elf-header.txt
+          grep -q "ELF64" elf-header.txt
+          grep -q "2's complement, big endian" elf-header.txt
+          grep -q "PowerPC64" elf-header.txt
+          readelf -l mgba_ps3_smoke.elf > elf-program-headers.txt
+
+      - name: Upload ELF and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-ppu-smoke-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            mgba_ps3_smoke.elf
+            elf-header.txt
+            elf-program-headers.txt
+            ppu-smoke-build.log
+            tests/ps3-smoke/Makefile
+            tests/ps3-smoke/source/main.c

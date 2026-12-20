@@ -80,6 +80,16 @@ jobs:
           grep -q "PowerPC64" elf-header.txt
           readelf -l mgba_ps3_smoke.elf > elf-program-headers.txt
 
+      - name: Package smoke test for later inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C tests/ps3-smoke pkg 2>&1 | tee ppu-smoke-package.log
+          test -s tests/ps3-smoke/mgba_ps3_smoke.pkg
+          test -s tests/ps3-smoke/mgba_ps3_smoke.gnpdrm.pkg
+          cp tests/ps3-smoke/mgba_ps3_smoke.pkg .
+          cp tests/ps3-smoke/mgba_ps3_smoke.gnpdrm.pkg .
+
       - name: Upload ELF and diagnostics
         uses: actions/upload-artifact@v4
         with:
@@ -90,5 +100,8 @@ jobs:
             elf-header.txt
             elf-program-headers.txt
             ppu-smoke-build.log
+            ppu-smoke-package.log
+            mgba_ps3_smoke.pkg
+            mgba_ps3_smoke.gnpdrm.pkg
             tests/ps3-smoke/Makefile
             tests/ps3-smoke/source/main.c

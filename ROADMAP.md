@@ -14,7 +14,7 @@
 - [x] Instalar y ejecutar el PKG observable en PS3 Super Slim/HEN.
 - [x] Confirmar escritura sysFs y lectura del archivo marcador.
 - [x] Registrar hashes, inspección de artefactos y resultados.
-- [ ] Construir mGBA como biblioteca estática PPU.
+- [ ] Construir mGBA como biblioteca estática PPU (workflow aislado creado; ejecución inicial pendiente).
 - [ ] Enlazar un frontend mínimo contra el core GBA.
 - [ ] Guardar ELF, mapa del linker y logs como artefactos.
 - [ ] Confirmar en consola el arranque del frontend enlazado con mGBA.

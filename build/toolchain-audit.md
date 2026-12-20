@@ -204,3 +204,24 @@ La limitación principal no es que Windows sea incapaz de participar, sino que l
 - [ ] Prueba en PS3HEN real.
 
 No se afirma que se haya compilado ni probado ningún binario de este proyecto.
+
+
+## 7. Primera implementación de CI (2026-12-20)
+
+Se añadieron al repositorio:
+- `.github/workflows/ps3-ppu-smoke.yml`: workflow de GitHub Actions con ejecución manual y disparadores por cambios relevantes.
+- `tests/ps3-smoke/Makefile`: Makefile mínimo basado en las reglas oficiales de PSL1GHT.
+- `tests/ps3-smoke/source/main.c`: programa de prueba PPU sin dependencias gráficas ni mGBA.
+- `tests/ps3-smoke/README.md`: alcance y límites de la prueba.
+
+El workflow:
+1. Descarga el bundle `ps3dev-linux-X64.tar.gz` de `nightly-2026-12-18`.
+2. Verifica SHA-256 `3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929`.
+3. Fija PSL1GHT al commit `89e42a743c40e42d0aa236f50445901b38e8d52d`.
+4. Instala PSL1GHT en el bundle.
+5. Compila el ELF y valida clase ELF64, big-endian y máquina PowerPC64.
+6. Publica ELF, cabecera, segmentos, log y fuentes como artifact.
+
+La verificación de arquitectura es estática. Un build exitoso no demuestra todavía que el ejecutable arranque en RPCS3 ni en PS3 real. El workflow tampoco produce SELF ni PKG.
+
+**Estado de ejecución:** el workflow quedó publicado y se espera su primera ejecución automática tras el push; no se registra éxito hasta inspeccionar el resultado real de Actions.

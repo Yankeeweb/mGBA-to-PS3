@@ -44,6 +44,12 @@
 - Se documentó por qué los dos PKG difieren: PSL1GHT copia el paquete generado y finaliza la variante `.gnpdrm.pkg` con `package_finalize`.
 - Informe: [`testing/artifact-inspection-2026-12-20.md`](testing/artifact-inspection-2026-12-20.md).
 
+## Herramientas de inspección PKG/SELF (2026-12-20)
+- Se auditó estáticamente PkgLens v1.1.0 como candidato para inspección de solo lectura: parser PS3 PKG, distinción debug/retail, PARAM.SFO, tabla de entradas, verificación estructural y parser SELF.
+- PyKG v0.1.5 no se seleccionó como primera opción porque su propio README advierte que los PKG homebrew no fueron probados y que puede faltar tratamiento de EBOOT.
+- Informe: [`research/pkg-inspection-tools.md`](research/pkg-inspection-tools.md).
+- PkgLens todavía no se ejecutó contra nuestros artefactos; su compatibilidad con este PKG concreto sigue pendiente.
+
 ## No realizado todavía
 - No se ha compilado una build propia de mGBA desde este repositorio; solo se compiló el programa mínimo de smoke test.
 - Se generaron PKG de prueba con PSL1GHT, pero no se instalaron ni ejecutaron en RPCS3 o PS3HEN.

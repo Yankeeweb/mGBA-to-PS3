@@ -20,7 +20,7 @@
 - `architecture/jit-audit.md`: cobertura ARM/Thumb, ABI, precisión y riesgos del JIT.
 - `architecture/spu-renderer.md`: diseño y riesgos del renderer SPU.
 - `build/toolchain-audit.md`: toolchain y compilación CI.
-- `testing/ps3hen-observable-validation-2026-12-20.md`: prueba física observable en PS3HEN.
+- `testing/ps3hen-observable-validation-2026-12-20.md`: prueba física observable en PS3HEN.\n- `testing/ppu-core-build-attempt-1-2026-12-20.md`: primer build del core; compilación PPU avanzó hasta el VFS y se diagnosticó backend no seleccionado. Workflow corregido en nueva ejecución.
 - `testing/pkg-integrity-analysis-2026-12-20.md`: inspección de PKG/SELF y resultados de PkgLens.
 - `testing/observable-artifact-inspection-2026-12-20.md`: inspección de artefactos de CI.
 - `research/pkg-inspection-tools.md`: herramientas de inspección.

@@ -85,18 +85,21 @@ jobs:
         run: |
           set -euo pipefail
           make -C tests/ps3-smoke pkg 2>&1 | tee ppu-smoke-package.log
+          test -s tests/ps3-smoke/mgba_ps3_smoke.self
           test -s tests/ps3-smoke/mgba_ps3_smoke.pkg
           test -s tests/ps3-smoke/mgba_ps3_smoke.gnpdrm.pkg
+          cp tests/ps3-smoke/mgba_ps3_smoke.self .
           cp tests/ps3-smoke/mgba_ps3_smoke.pkg .
           cp tests/ps3-smoke/mgba_ps3_smoke.gnpdrm.pkg .
 
-      - name: Upload ELF and diagnostics
+      - name: Upload ELF, SELF, PKG and diagnostics
         uses: actions/upload-artifact@v4
         with:
           name: mgba-ps3-ppu-smoke-${{ github.sha }}
           if-no-files-found: error
           path: |
             mgba_ps3_smoke.elf
+            mgba_ps3_smoke.self
             elf-header.txt
             elf-program-headers.txt
             ppu-smoke-build.log

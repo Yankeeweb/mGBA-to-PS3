@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 **Fecha de actualización:** 2026-12-21  
-**Fase:** integración del core mGBA GBA en PPU; prueba de inicialización enlazada en CI.
+**Fase:** integración del core mGBA GBA en PPU; compilación de la biblioteca validada y prueba de inicialización en corrección de compatibilidad del frontend.
 
 ## Hechos confirmados
 
@@ -12,7 +12,8 @@
 - Se descargó e inspeccionó su artefacto. Contiene `libmgba-ps3-ppu.a` (2.533.494 bytes) y diagnósticos. El ZIP tiene SHA-256 `962bb2d421de1ec713c0677a744774b6affac9c76a31393ef891855a618f2b95`, coincidente con el digest publicado por GitHub.
 - La biblioteca usa la revisión mGBA `52de910807c0178d6cfb088aa350952569e8f08f`, incluye renderer software y VFS FD. La compilación de la biblioteca no demuestra que el frontend enlace ni que el core se ejecute en PS3.
 - Se añadió `tests/mgba-core-init` y el workflow `.github/workflows/mgba-core-init-ppu.yml` para enlazar el core con un frontend PPU, inicializarlo y escribir un registro observable.
-- Run inicial `50704744421` usa el primer commit del workflow y no contiene la corrección posterior del path de biblioteca. Run corregido `50704771569` usa commit `5a5059e96aba91f68c2e21fc1225b0be0ce71468`; estaba en cola al actualizar este documento.
+- La ejecución `50706949674` compiló el core al 100%, pero el frontend se detuvo antes del enlace porque `PATH_MAX` no estaba definido en el entorno PSL1GHT. Diagnóstico: `testing/ppu-core-init-attempt-4-2026-12-21.md`.
+- Se corrigió el Makefile del frontend agregando `-U__STRICT_ANSI__` y `-DPATH_MAX=4096`. La validación de esa corrección está en cola en [run 50708769981](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50708769981), commit `a60daebbfc033f663d636a2869d84739f6144b60`. Aún no hay ELF/SELF/PKG de inicialización.
 - No se requiere RPCS3 ni instalar Linux en el PC del usuario.
 
 ## Auditorías y documentos

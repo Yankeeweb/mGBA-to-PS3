@@ -45,6 +45,7 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 - [Auditoría de toolchain y CI PPU](build/toolchain-audit.md)
 - [Prueba de inicialización del core mGBA](tests/mgba-core-init/README.md)
 - [Prueba de primer fotograma](tests/mgba-first-frame/README.md)
+- [Prueba diagnóstica RSX](tests/rsx-smoke/README.md) (compilación y prueba física pendientes)
 
 ## Principios de ingeniería
 

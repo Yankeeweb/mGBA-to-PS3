@@ -47,7 +47,7 @@ static void sysutil_callback(u64 status, u64 param, void *userdata) {
     if (status == SYSUTIL_EXIT_GAME) running = 0;
 }
 
-/* Follow the upstream PSL1GHT videoTest wait-for-idle label sequence. */
+/* Match the wait-for-idle label sequence used by PSL1GHT videoTest. */
 static int wait_rsx_idle(void) {
     const u32 first_label = 1;
     const u32 finish_label = 2;
@@ -88,17 +88,50 @@ static void fill_pattern(u32 *buffer) {
     }
 }
 
+/* Extra telemetry: V2 did not record which output/device or raw state it saw. */
+static void log_video_device(void) {
+    s32 count = videoGetNumberOfDevice(VIDEO_PRIMARY);
+    log_number("VIDEO_DEVICE_COUNT", count < 0 ? 0u : (u32)count);
+    if (count > 0) {
+        videoDeviceInfo info;
+        memset(&info, 0, sizeof(info));
+        if (videoGetDeviceInfo(VIDEO_PRIMARY, 0, &info) == 0) {
+            log_number("VIDEO_PORT_TYPE", info.portType);
+            log_number("VIDEO_DEVICE_STATE", info.state);
+            log_number("VIDEO_DEVICE_COLOR_SPACE", info.colorSpace);
+            log_number("VIDEO_AVAILABLE_MODE_COUNT", info.availableModeCount);
+        } else {
+            record("STAGE=VIDEO_DEVICE_INFO_FAILED\n");
+        }
+    }
+}
+
 static int init_video(void) {
     videoState state, verified_state;
     videoResolution resolution;
     videoConfiguration config, verified_config;
+    s32 availability;
 
     if (videoGetState(VIDEO_PRIMARY, 0, &state) != 0) {
         record("STAGE=VIDEO_STATE_FAILED\n");
         return 1;
     }
+
+    log_video_device();
+    log_number("VIDEO_STATE_RAW", state.state);
+    log_number("VIDEO_COLOR_SPACE_RAW", state.colorSpace);
+    log_number("VIDEO_RESOLUTION_ID", state.displayMode.resolution);
+    log_number("VIDEO_SCAN_MODE", state.displayMode.scanMode);
+    log_number("VIDEO_ASPECT", state.displayMode.aspect);
+    log_number("VIDEO_REFRESH_RATES", state.displayMode.refreshRates);
+
+    /*
+     * Preserve the same state interpretation used by the upstream videoTest
+     * sample. The raw value is logged because the header's enum names and the
+     * sample's check/comment are inconsistent and need hardware evidence.
+     */
     if (state.state != 0) {
-        record("STAGE=VIDEO_OUTPUT_DISABLED\n");
+        record("STAGE=VIDEO_STATE_REJECTED_BY_SAMPLE_CHECK\n");
         return 2;
     }
     if (state.displayMode.resolution == VIDEO_RESOLUTION_UNDEFINED ||
@@ -107,7 +140,10 @@ static int init_video(void) {
         return 3;
     }
 
-    /* PSL1GHT videoTest uses a tightly packed XRGB pitch: width * sizeof(u32). */
+    availability = videoGetResolutionAvailability(
+        VIDEO_PRIMARY, state.displayMode.resolution, state.displayMode.aspect, 0);
+    log_number("VIDEO_CURRENT_MODE_AVAILABLE", availability < 0 ? 0u : (u32)availability);
+
     memset(&config, 0, sizeof(config));
     config.resolution = state.displayMode.resolution;
     config.format = VIDEO_BUFFER_FORMAT_XRGB;
@@ -118,10 +154,8 @@ static int init_video(void) {
         record("STAGE=VIDEO_PITCH_ALIGNMENT_FAILED\n");
         return 4;
     }
-
     if (wait_rsx_idle() != 0)
         return 5;
-
     if (videoConfigure(VIDEO_PRIMARY, &config, NULL, 0) != 0) {
         record("STAGE=VIDEO_CONFIGURE_FAILED\n");
         return 6;
@@ -131,8 +165,13 @@ static int init_video(void) {
         record("STAGE=VIDEO_VERIFY_FAILED\n");
         return 7;
     }
-    if (verified_state.state != 0 ||
-        verified_config.format != VIDEO_BUFFER_FORMAT_XRGB ||
+
+    log_number("VIDEO_STATE_AFTER_CONFIG", verified_state.state);
+    log_number("VIDEO_CONFIG_RESOLUTION", verified_config.resolution);
+    log_number("VIDEO_CONFIG_FORMAT", verified_config.format);
+    log_number("VIDEO_CONFIG_PITCH", verified_config.pitch);
+
+    if (verified_config.format != VIDEO_BUFFER_FORMAT_XRGB ||
         verified_config.pitch != config.pitch) {
         record("STAGE=VIDEO_VERIFY_MISMATCH\n");
         return 8;
@@ -145,7 +184,32 @@ static int init_video(void) {
     log_number("DISPLAY_WIDTH", display_width);
     log_number("DISPLAY_HEIGHT", display_height);
     log_number("DISPLAY_PITCH", color_pitch);
-    log_number("VIDEO_FORMAT", verified_config.format);
+    return 0;
+}
+
+/* Same basic return/flush/wait sequence as PSL1GHT videoTest's flip(). */
+static int present_buffer(u32 buffer_id) {
+    if (gcmSetFlip(context, buffer_id) != 0) {
+        record("STAGE=FLIP_SUBMIT_FAILED\n");
+        return 1;
+    }
+    rsxFlushBuffer(context);
+    gcmSetWaitFlip(context);
+    return 0;
+}
+
+static int wait_flip_status(void) {
+    u32 elapsed = 0;
+    while (gcmGetFlipStatus() != 0) {
+        if (elapsed >= RSX_LABEL_TIMEOUT_US) {
+            record("STAGE=FLIP_WAIT_TIMEOUT\n");
+            return 1;
+        }
+        usleep(200);
+        elapsed += 200;
+    }
+    gcmResetFlipStatus();
+    record("STAGE=FLIP_STATUS_IDLE\n");
     return 0;
 }
 
@@ -160,7 +224,7 @@ static void cleanup(void) {
     if (context) {
         rsxFinish(context, 1);
         context = NULL;
-        record("STAGE=RSX_FINISH_OK\\n");
+        record("STAGE=RSX_FINISH_OK\n");
     }
     if (host_addr) {
         free(host_addr);
@@ -189,7 +253,7 @@ int main(void) {
                   &log_fd, 0, 0) != 0)
         return 11;
 
-    record("MGBA-PS3-RSX-SMOKE-V2\nSTAGE=MAIN_REACHED\n");
+    record("MGBA-PS3-RSX-SMOKE-V3\nSTAGE=MAIN_REACHED\n");
     host_addr = memalign(HOST_ADDR_ALIGNMENT, HOSTBUFFER_SIZE);
     if (!host_addr) {
         record("STAGE=HOST_BUFFER_FAILED\n");
@@ -239,15 +303,16 @@ int main(void) {
     pad_initialized = 1;
     sysUtilRegisterCallback(0, sysutil_callback, NULL);
 
-    /* PSL1GHT videoTest's flip helper treats return value zero as success. */
-    if (gcmSetFlip(context, 0) != 0) {
-        record("STAGE=FIRST_FLIP_FAILED\n");
+    /* Upstream videoTest initially flips buffer MAX_BUFFERS - 1 (buffer 1). */
+    if (present_buffer(FRAME_BUFFER_COUNT - 1) != 0) {
         cleanup();
         return 18;
     }
-    rsxFlushBuffer(context);
-    (void)gcmSetWaitFlip(context);
-    record("STAGE=FIRST_FLIP_DONE\n");
+    record("STAGE=FIRST_FLIP_SUBMITTED\n");
+    if (wait_flip_status() != 0) {
+        cleanup();
+        return 19;
+    }
     record("STAGE=COLOR_PATTERN_PRESENTED\n");
 
     running = 1;

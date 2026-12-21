@@ -55,7 +55,7 @@ jobs:
           mk_text = mk.read_text()
           shader_rules = [
               ("$(VERB)cgcomp -v $< $@", "$(VERB)cgcomp -quiet -profile rsx_vp -bin $(CGCFLAGS) -o $@ $<"),
-              ("$(VERB)cgcomp -f $(CGFLAGS) $< $@", "$(VERB)cgcomp -quiet -profile rsx_fp -bin $(CGFLAGS) -o $@ $<"),
+              ("$(VERB)cgcomp -f $(CGFLAGS) $< $@", "$(VERB)cgcomp -quiet -profile rsx_fp -bin -o $@ $<"),
           ]
           for old_rule, new_rule in shader_rules:
               if mk_text.count(old_rule) != 1:

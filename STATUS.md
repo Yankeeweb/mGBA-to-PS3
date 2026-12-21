@@ -27,6 +27,7 @@ La prueba anterior confirmó creación, inicialización y liberación de `mCore`
 - `research/ppu-core-source-audit-2026-12-20.md`: auditoría de Makefile, toolchain y fuentes.
 - `research/ppu-build-risk-audit-2026-12-20.md`: riesgos del VFS FD, threading y selección de fuentes en Generic.
 - `research/rsx-presentation-audit-2026-12-21.md`: evaluación de PSL1GHT RSX y rsxkit.
+- `tests/rsx-smoke/README.md`: prueba RSX independiente con patrón de color; código publicado, compilación CI pendiente.
 - `architecture/mgba-ppu-integration-plan.md`: etapas de integración.
 - `architecture/jit-audit.md`: cobertura ARM/Thumb, ABI, precisión y riesgos del JIT.
 - `architecture/spu-renderer.md`: diseño y riesgos del renderer SPU.

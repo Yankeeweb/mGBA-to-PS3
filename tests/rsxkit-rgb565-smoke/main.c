@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/process.h>
 #include <sysutil/sysutil.h>
+#include <sysutil/video.h>
 #include <unistd.h>
 #include <rsxkit/rsxkit.h>
 
@@ -50,11 +51,47 @@ static void make_pattern(void)
     }
 }
 
+/* Prefer the mode already active in XMB; retain the usual fallbacks. */
+static void make_video_config(rsxkit_config *cfg, int32_t modes[4])
+{
+    static const int32_t fallback[] = {
+        VIDEO_RESOLUTION_720, VIDEO_RESOLUTION_1080,
+        VIDEO_RESOLUTION_480, VIDEO_RESOLUTION_576
+    };
+    videoState state;
+    uint32_t n = 0;
+
+    memset(cfg, 0, sizeof(*cfg));
+    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0 &&
+        state.state == VIDEO_STATE_ENABLED) {
+        int32_t active = state.displayMode.resolution;
+        if (active == VIDEO_RESOLUTION_720 || active == VIDEO_RESOLUTION_1080 ||
+            active == VIDEO_RESOLUTION_480 || active == VIDEO_RESOLUTION_576) {
+            modes[n++] = active;
+            printf("VIDEO_ACTIVE_MODE=%d\n", active);
+        }
+    }
+
+    for (uint32_t i = 0; i < sizeof(fallback) / sizeof(fallback[0]); ++i) {
+        uint32_t j;
+        for (j = 0; j < n; ++j)
+            if (modes[j] == fallback[i])
+                break;
+        if (j == n)
+            modes[n++] = fallback[i];
+    }
+
+    cfg->modes = modes;
+    cfg->num_modes = n;
+}
+
 int main(void)
 {
     padInfo info;
     padData data;
     rsxkit_fb *fb;
+    rsxkit_config video_cfg;
+    int32_t video_modes[4];
     const rsxkit_view view = {
         RSXKIT_SCALE_INTEGER,
         RSXKIT_FILTER_NEAREST,
@@ -67,12 +104,17 @@ int main(void)
     }
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, sysutil_cb, NULL);
 
-    int rc = rsxkit_init(NULL);
+    make_video_config(&video_cfg, video_modes);
+    int rc = rsxkit_init(&video_cfg);
     if (rc != RSXKIT_OK) {
         printf("RSXKIT_INIT_FAILED=%d\n", rc);
         ioPadEnd();
         return 2;
     }
+
+    const rsxkit_screen *screen = rsxkit_screen_info();
+    if (screen)
+        printf("VIDEO_SELECTED=%ux%u\n", screen->width, screen->height);
 
     fb = rsxkit_fb_create(W, H);
     if (!fb) {

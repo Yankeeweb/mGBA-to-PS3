@@ -44,6 +44,14 @@ jobs:
           git clone --depth 1 --branch v0.1.0 https://github.com/ricowp81/rsxkit.git rsxkit
           python3 - <<'PY'
           from pathlib import Path
+          mk = Path("rsxkit/Makefile")
+          ms = mk.read_text()
+          old_sources = "SRCS     := $(wildcard $(HERE)/src/*.c)"
+          new_sources = "SRCS     := $(addprefix $(HERE)/src/,fb.c fifo.c fprog.c video.c wait.c)"
+          if ms.count(old_sources) != 1:
+              raise SystemExit("Could not identify RSXKit source-list declaration")
+          mk.write_text(ms.replace(old_sources, new_sources, 1))
+          print("Configured RSXKit 2D framebuffer-only source set")
           p = Path("rsxkit/src/draw3d.c")
           s = p.read_text()
           replacements = [

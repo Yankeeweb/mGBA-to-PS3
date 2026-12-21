@@ -27,6 +27,7 @@ jobs:
           tar -xzf ps3dev-sdk.tar.gz
           echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/ps3dev/bin" >> "$GITHUB_PATH"
       - name: Install pinned PSL1GHT
         run: |
           git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
@@ -39,10 +40,9 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v0.1.0 https://github.com/ricowp81/rsxkit.git rsxkit
-          # PSL1GHT installs its Cg compiler as rsx-cgc; rsxkit's Makefile
-          # invokes the same compiler through the cgcomp executable name.
           test -x "$PS3DEV/bin/rsx-cgc"
           ln -sf "$PS3DEV/bin/rsx-cgc" "$PS3DEV/bin/cgcomp"
+          test -x "$PS3DEV/bin/cgcomp"
           command -v cgcomp
           command -v bin2s
       - name: Build rsxkit and RGB565 test PKG

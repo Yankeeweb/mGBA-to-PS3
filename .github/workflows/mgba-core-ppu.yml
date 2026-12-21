@@ -95,26 +95,7 @@ jobs:
           test -s "$lib"
           cp "$lib" libmgba-ps3-ppu.a
           "$PS3DEV/ppu/bin/ppu-ar" t libmgba-ps3-ppu.a | tee mgba-archive-contents.txt
-          grep -E '(^|/)core\.c\.obj$|^vfs\.c\.obj$|^vfs-fd\.c\.obj
-          find mgba-build -path '*/CMakeFiles/mgba.dir/flags.make' -print -exec cat {} \; > mgba-generated-flags.txt
-          grep -R "vfs-fd.c" mgba-build/CMakeFiles mgba-build/src 2>/dev/null > mgba-vfs-fd-selection.txt || true
-          printf 'Pinned mGBA: %s\n' "$MGBA_COMMIT" > mgba-source-revision.txt
-          file libmgba-ps3-ppu.a
-      - name: Upload core build diagnostics
-        uses: actions/upload-artifact@v4
-        with:
-          name: mgba-ps3-ppu-core-${{ github.sha }}
-          if-no-files-found: error
-          path: |
-            libmgba-ps3-ppu.a
-            mgba-core-build.log
-            mgba-archive-contents.txt
-            mgba-cmake-cache.txt
-            mgba-generated-flags.txt
-            mgba-vfs-fd-selection.txt
-            mgba-source-revision.txt
-            ps3-ppu-toolchain.cmake
- mgba-archive-contents.txt
+          grep -E 'core\\.c\\.obj|vfs\\.c\\.obj|vfs-fd\\.c\\.obj' mgba-archive-contents.txt
           find mgba-build -path '*/CMakeFiles/mgba.dir/flags.make' -print -exec cat {} \; > mgba-generated-flags.txt
           grep -R "vfs-fd.c" mgba-build/CMakeFiles mgba-build/src 2>/dev/null > mgba-vfs-fd-selection.txt || true
           printf 'Pinned mGBA: %s\n' "$MGBA_COMMIT" > mgba-source-revision.txt

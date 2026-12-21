@@ -1,5 +1,5 @@
 name: rsxkit RGB565 framebuffer smoke test
-# Build the isolated RGB565 path; apply a narrow PSL1GHT API compatibility patch.
+# Build the isolated RGB565 path; adapt RSXKit's shader parameter offsets to pinned PSL1GHT.
 on:
   workflow_dispatch:
   push:
@@ -42,8 +42,26 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v0.1.0 https://github.com/ricowp81/rsxkit.git rsxkit
-          git -C rsxkit apply --recount "$GITHUB_WORKSPACE/patches/rsxkit-psl1ght-parameter-index.patch"
-          ! grep -q "const_start" rsxkit/src/draw3d.c
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("rsxkit/src/draw3d.c")
+          s = p.read_text()
+          replacements = [
+              ("\tu32 const_start;\n", ""),
+              ("\tp->const_start = p->vp->const_start;\n", ""),
+              ("p->const_start + p->lerp->index", "p->lerp->index"),
+              ("p->const_start + p->consts[0]->index", "p->consts[0]->index"),
+          ]
+          for old, new in replacements:
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one occurrence of {old!r}; found {count}")
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          if "const_start" in s:
+              raise SystemExit("const_start remains after compatibility edits")
+          print("RSXKit PSL1GHT compatibility edits applied and verified")
+          PY
           test -x "$PS3DEV/bin/rsx-cgc"
           ln -sf "$PS3DEV/bin/rsx-cgc" "$PS3DEV/bin/cgcomp"
           test -x "$PS3DEV/bin/cgcomp"

@@ -142,8 +142,6 @@ int main(void) {
     (void)snprintf(line, sizeof(line), "DISPLAY_SIZE=%ux%u\n",
                    display_width, display_height);
     record(line);
-    (void)snprintf(line, sizeof(line), "DISPLAY_PITCH=%u\\n", color_pitch);
-    record(line);
     (void)snprintf(line, sizeof(line), "DISPLAY_PITCH=%u\n", color_pitch);
     record(line);
 

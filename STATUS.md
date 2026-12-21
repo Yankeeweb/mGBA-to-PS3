@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 **Actualizado:** 2026-12-21  
-**Fase actual:** core GBA ejecutado en PS3 real; salida RSX aún no validada.
+**Fase actual:** core GBA ejecutado en PS3 real; V2 del diagnóstico RSX compilada y empaquetada, pendiente de prueba HDMI física.
 
 ## Validación física del core init y primer fotograma
 
@@ -23,7 +23,7 @@ La prueba anterior confirmó creación, inicialización y liberación de `mCore`
 
 El primer PKG registró inicialización RSX, configuración de vídeo, registro de dos buffers, flip y cierre. Sin embargo, el usuario confirmó pantalla negra desde el lanzamiento y bloqueo de la consola hasta reiniciarla. El log no demuestra que la imagen llegara a ser visible. La primera prueba se considera **fallida/no aceptada**.
 
-Se comparó el código con los ejemplos oficiales de PSL1GHT `samples/graphics/videoTest` y `samples/graphics/rsxtest`. Se preparó V2 con espera RSX-idle previa a `videoConfigure`, pitch XRGB compacto (`width * 4`, 7680 bytes a 1920 píxeles), validación del estado de vídeo y del formato/pitch configurados, comprobación de retornos y liberación de recursos en orden. Esas correcciones son hipótesis; requieren una nueva prueba física.
+Se comparó el código con los ejemplos oficiales de PSL1GHT `samples/graphics/videoTest` y `samples/graphics/rsxtest`. V2 añade espera RSX-idle previa a `videoConfigure`, pitch XRGB compacto (`width * 4`, 7680 bytes a 1920 píxeles), validación del estado de vídeo y del formato/pitch configurados, comprobación de retornos y liberación de recursos en orden. CI pasó en [run 50809093551](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50809093551); el ELF es ELF64 big-endian PowerPC64 ABI V1, el build no produjo warnings y el PKG CEX se generó con 52.080 bytes (SHA-256 `b7f2d8dc04e8e2eba0b4028cd9734f17ebdfbb0798f14926104295a15fe36dc5`). El paquete aún no fue probado en la PS3 física. Estas correcciones siguen siendo hipótesis hasta validar la imagen HDMI.
 
 ## Auditorías y documentos
 

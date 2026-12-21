@@ -1,4 +1,6 @@
 .SUFFIXES:
+THIS_MAKEFILE := $(abspath $(firstword $(MAKEFILE_LIST)))
+HERE := $(patsubst %/,%,$(dir $(THIS_MAKEFILE)))
 ifeq ($(strip $(PSL1GHT)),)
 $(error "Please set PSL1GHT in your environment.")
 endif
@@ -7,7 +9,6 @@ PROGRAM := rsxkit_rgb565_smoke
 TITLE := rsxkit RGB565 test
 APPID := RSXK00002
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
-HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 LIB := $(abspath $(HERE)/../../rsxkit)
 OUT := $(HERE)/build
 OBJ := $(OUT)/obj

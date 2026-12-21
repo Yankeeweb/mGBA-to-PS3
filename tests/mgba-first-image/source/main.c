@@ -130,6 +130,24 @@ static int wait_rsx_idle(void) {
     return 0;
 }
 
+/* Precompute RGB565 expansion so the per-frame blitter performs table
+ * lookups rather than repeating bit extraction and channel expansion.
+ */
+static uint32_t rgb565_to_xrgb8888[65536];
+
+static void init_rgb565_lut(void) {
+    uint32_t v;
+    for (v = 0; v < 65536u; ++v) {
+        uint32_t r = (v >> 11) & 31u;
+        uint32_t g = (v >> 5) & 63u;
+        uint32_t b = v & 31u;
+        rgb565_to_xrgb8888[v] =
+            (((r << 3) | (r >> 2)) << 16) |
+            (((g << 2) | (g >> 4)) << 8) |
+            ((b << 3) | (b >> 2));
+    }
+}
+
 /* RGB565 mGBA pixels -> XRGB8888, nearest-neighbour integer scale.
  * Build one expanded source row and copy it to the scaled destination rows.
  * The letterbox is cleared once when each display buffer is allocated.
@@ -147,10 +165,8 @@ static void draw_frame(uint32_t *ptr, uint32_t frame) {
 
     for (y = 0; y < GBA_HEIGHT; ++y) {
         for (x = 0; x < GBA_WIDTH; ++x) {
-            uint32_t v = framebuffer[y * GBA_WIDTH + x];
-            uint32_t r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
-            uint32_t c = (((r << 3) | (r >> 2)) << 16) |
-                         (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+            uint32_t v = (uint16_t)framebuffer[y * GBA_WIDTH + x];
+            uint32_t c = rgb565_to_xrgb8888[v];
             uint32_t k;
             for (k = 0; k < scale; ++k) scaled_row[x * scale + k] = c;
         }
@@ -177,6 +193,7 @@ static int init_core(void) {
     record("STAGE=ROM_LOAD_OK\n");
     core->baseVideoSize(core, &w, &h);
     if (w != GBA_WIDTH || h != GBA_HEIGHT) { record("STAGE=VIDEO_SIZE_UNEXPECTED\n"); return 1; }
+    init_rgb565_lut();
     core->setVideoBuffer(core, framebuffer, GBA_WIDTH);
     core->reset(core);
     record("STAGE=CORE_RESET_OK\n");

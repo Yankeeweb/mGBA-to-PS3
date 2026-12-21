@@ -4,6 +4,7 @@
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_first_frame.txt"
 #define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"

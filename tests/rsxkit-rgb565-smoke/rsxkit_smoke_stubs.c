@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MIT */
+/* RGB565 smoke test only: no 3D, render targets, or post-processing. */
+#include "internal.h"
+
+void rsxkit_leave_3d(void) {}
+void rsxkit_forget_state(void) {}
+void rsxkit_3d_shutdown(void) {}
+void rsxkit_target_shutdown(void) {}
+void rsxkit_post_shutdown(void) {}
+void rsxkit_fp_flush(void) {}

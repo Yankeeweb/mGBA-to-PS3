@@ -15,12 +15,13 @@
 
 - `research/ps3gba-submodules.md`: submódulos y estructura de referencia.
 - `research/patch-audit.md`: alcance y riesgos de seis parches.
-- `research/ppu-core-source-audit-2026-12-20.md`: auditoría del Makefile, CMake toolchain y fuentes de mGBA.\n- `research/ppu-build-risk-audit-2026-12-20.md`: riesgos del VFS FD, threading y selección de fuentes en Generic.\n- `.github/workflows/mgba-core-ppu.yml`: nuevo build aislado de `libmgba.a` PPU; primera ejecución en cola, todavía sin resultado.
+- `research/ppu-core-source-audit-2026-12-20.md`: auditoría del Makefile, CMake toolchain y fuentes de mGBA.\n- `research/ppu-build-risk-audit-2026-12-20.md`: riesgos del VFS FD, threading y selección de fuentes en Generic.\n- `.github/workflows/mgba-core-ppu.yml`: build aislado de `libmgba.a` PPU; segundo intento compiló la biblioteca al 100 %, pero el job falló en una comprobación de nombres de objetos. Corrección aplicada en el commit `fec75ba9432c42d8a0f49812ad9851ef0a839b34`; falta validar una nueva ejecución y publicar el artefacto.
 - `architecture/mgba-ppu-integration-plan.md`: etapas de integración.
 - `architecture/jit-audit.md`: cobertura ARM/Thumb, ABI, precisión y riesgos del JIT.
 - `architecture/spu-renderer.md`: diseño y riesgos del renderer SPU.
 - `build/toolchain-audit.md`: toolchain y compilación CI.
-- `testing/ps3hen-observable-validation-2026-12-20.md`: prueba física observable en PS3HEN.\n- `testing/ppu-core-build-attempt-1-2026-12-20.md`: primer build del core; compilación PPU avanzó hasta el VFS y se diagnosticó backend no seleccionado. Workflow corregido en nueva ejecución.
+- `testing/ps3hen-observable-validation-2026-12-20.md`: prueba física observable en PS3HEN.\n- `testing/ppu-core-build-attempt-1-2026-12-20.md`: primer build del core; compilación PPU avanzó hasta el VFS y se diagnosticó backend no seleccionado.
+- `testing/ppu-core-build-attempt-2-2026-12-20.md`: segundo build compiló y enlazó `libmgba.a`; falló solo la aserción posterior de inspección. Workflow corregido; artefacto aún no publicado.
 - `testing/pkg-integrity-analysis-2026-12-20.md`: inspección de PKG/SELF y resultados de PkgLens.
 - `testing/observable-artifact-inspection-2026-12-20.md`: inspección de artefactos de CI.
 - `research/pkg-inspection-tools.md`: herramientas de inspección.
@@ -37,7 +38,7 @@
 
 ## Próximos hitos
 
-1. **P0 — Core link:** crear y destruir un `mCore` GBA desde un frontend PPU mínimo.
+1. **P0 — Core artifact/link:** validar el workflow corregido, publicar e inspeccionar `libmgba-ps3-ppu.a`; después enlazar y crear/destruir un `mCore` GBA desde un frontend PPU mínimo.
 2. **P1 — ROM load:** cargar una ROM GBA y validar su cabecera.
 3. **P2 — Framebuffer:** ejecutar un frame y obtener 240×160.
 4. **P3 — RSX:** presentar la imagen.

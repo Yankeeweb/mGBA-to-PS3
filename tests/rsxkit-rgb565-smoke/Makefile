@@ -16,13 +16,13 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra $(MACHDEP) -I$(PSL1GHT)/ppu/include -I$(L
 .PHONY: all pkg clean
 all: $(OUT)/$(PROGRAM).elf $(OUT)/$(PROGRAM).self
 pkg: $(OUT)/$(PROGRAM).pkg
-$(OUT)/librsxkit.a:
+$(OUT)/rsxkit/librsxkit.a:
 	$(MAKE) --no-print-directory -C $(LIB) OUT=$(OUT)/rsxkit
-	@test -s $(OUT)/rsxkit/librsxkit.a
+	@test -s $@
 $(OBJ)/main.o: $(HERE)/main.c
 	@mkdir -p $(@D)
 	ppu-gcc $(CFLAGS) -c $< -o $@
-$(OUT)/$(PROGRAM).raw.elf: $(OBJ)/main.o $(OUT)/librsxkit.a
+$(OUT)/$(PROGRAM).raw.elf: $(OBJ)/main.o $(OUT)/rsxkit/librsxkit.a
 	ppu-gcc $(MACHDEP) -L$(PSL1GHT)/ppu/lib $^ -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm -o $@
 $(OUT)/$(PROGRAM).elf: $(OUT)/$(PROGRAM).raw.elf
 	ppu-strip $< -o $@

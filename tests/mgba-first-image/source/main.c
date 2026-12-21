@@ -1,4 +1,5 @@
 #include <mgba/core/core.h>
+#include <mgba/internal/gba/input.h>
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
 #include <lv2/sysfs.h>
@@ -20,7 +21,6 @@
 #define BUFFER_COUNT 2
 #define LABEL_INDEX 255
 #define WAIT_TIMEOUT_US 5000000
-#define MAX_FRAMES 600
 #define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"
 #define GBA_WIDTH 240
 #define GBA_HEIGHT 160
@@ -252,7 +252,7 @@ static void cleanup(void) {
 int main(void) {
     padInfo padinfo;
     padData paddata;
-    uint32_t i, current = 0, frame = 0;
+    uint32_t i, current = 0, frame = 0, keys;
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
     if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
@@ -281,8 +281,13 @@ int main(void) {
     }
     record("STAGE=DISPLAY_BUFFERS_OK\n");
 
-    ioPadInit(7);
+    if (ioPadInit(7) != 0) {
+        record("STAGE=PAD_INIT_FAILED\n");
+        cleanup();
+        return 19;
+    }
     pad_initialized = 1;
+    record("STAGE=PAD_INIT_OK\n");
     sysUtilRegisterCallback(0, sysutil_callback, NULL);
 
     /* Same first-buffer convention and continuous two-buffer loop as PSL1GHT videoTest. */
@@ -290,17 +295,33 @@ int main(void) {
     record("STAGE=FIRST_FLIP_SUBMITTED\n");
 
     running = 1;
-    while (running && frame < MAX_FRAMES) {
+    record("STAGE=CONTINUOUS_LOOP_STARTED\n");
+    while (running) {
+        keys = 0;
         sysUtilCheckCallback();
         if (ioPadGetInfo(&padinfo) == 0) {
             for (i = 0; i < MAX_PADS; ++i) {
                 if (padinfo.status[i]) {
-                    if (ioPadGetData(i, &paddata) == 0 && paddata.BTN_CROSS)
-                        running = 0;
+                    if (ioPadGetData(i, &paddata) == 0) {
+                        /* L3 + R3 is the emulator exit chord; Cross remains GBA A. */
+                        if (paddata.BTN_L3 && paddata.BTN_R3) running = 0;
+                        if (paddata.BTN_CROSS)    keys |= 1u << GBA_KEY_A;
+                        if (paddata.BTN_CIRCLE)   keys |= 1u << GBA_KEY_B;
+                        if (paddata.BTN_SELECT)   keys |= 1u << GBA_KEY_SELECT;
+                        if (paddata.BTN_START)    keys |= 1u << GBA_KEY_START;
+                        if (paddata.BTN_RIGHT)    keys |= 1u << GBA_KEY_RIGHT;
+                        if (paddata.BTN_LEFT)     keys |= 1u << GBA_KEY_LEFT;
+                        if (paddata.BTN_UP)       keys |= 1u << GBA_KEY_UP;
+                        if (paddata.BTN_DOWN)     keys |= 1u << GBA_KEY_DOWN;
+                        if (paddata.BTN_R1)       keys |= 1u << GBA_KEY_R;
+                        if (paddata.BTN_L1)       keys |= 1u << GBA_KEY_L;
+                    }
                     break;
                 }
             }
         }
+        if (!running) break;
+        core->setKeys(core, keys);
         if (wait_flip() != 0) break;
         core->runFrame(core);
         if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
@@ -308,9 +329,9 @@ int main(void) {
         if (flip_buffer(buffers[current].id) != 0) break;
         current ^= 1u;
         ++frame;
+        if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
     }
-    if (frame >= MAX_FRAMES) record("STAGE=AUTO_TIMEOUT_EXIT\n");
-    else record("STAGE=EXIT_REQUESTED\n");
+    record("STAGE=LOOP_EXITED\n");
     cleanup();
     return 0;
 }

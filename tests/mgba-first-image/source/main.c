@@ -73,7 +73,7 @@ static void perf_add(PerfMetric *metric, uint64_t elapsed) {
 
 static void log_u64(const char *key, uint64_t value) {
     char line[112];
-    (void)snprintf(line, sizeof(line), "%s=%llu\\n", key,
+    (void)snprintf(line, sizeof(line), "%s=%llu\n", key,
                    (unsigned long long)value);
     record(line);
 }
@@ -390,7 +390,7 @@ int main(void) {
             core->runFrame(core);
             t1 = now_us();
             perf_add(&perf_core, t1 - t0);
-            if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\\n");
+            if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
 
             t0 = now_us();
             draw_frame(buffers[current].ptr, frame);

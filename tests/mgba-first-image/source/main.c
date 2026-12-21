@@ -113,21 +113,21 @@ static int init_core(void) {
     struct VFile *rom;
     unsigned w = 0, h = 0;
     core = mCoreCreate(mPLATFORM_GBA);
-    if (!core) { record("STAGE=CORE_CREATE_FAILED\\n"); return 1; }
+    if (!core) { record("STAGE=CORE_CREATE_FAILED\n"); return 1; }
     mCoreInitConfig(core, "ps3");
-    if (!core->init(core)) { record("STAGE=CORE_INIT_FAILED\\n"); core = NULL; return 1; }
-    record("STAGE=CORE_INIT_OK\\n");
+    if (!core->init(core)) { record("STAGE=CORE_INIT_FAILED\n"); core = NULL; return 1; }
+    record("STAGE=CORE_INIT_OK\n");
     rom = VFileOpenFD(ROM_PATH, O_RDONLY);
-    if (!rom) { record("STAGE=ROM_OPEN_FAILED\\n"); return 1; }
-    if (!core->isROM(rom)) { record("STAGE=ROM_INVALID\\n"); rom->close(rom); return 1; }
-    if (!core->loadROM(core, rom)) { record("STAGE=ROM_LOAD_FAILED\\n"); rom->close(rom); return 1; }
+    if (!rom) { record("STAGE=ROM_OPEN_FAILED\n"); return 1; }
+    if (!core->isROM(rom)) { record("STAGE=ROM_INVALID\n"); rom->close(rom); return 1; }
+    if (!core->loadROM(core, rom)) { record("STAGE=ROM_LOAD_FAILED\n"); rom->close(rom); return 1; }
     rom_loaded = 1;
-    record("STAGE=ROM_LOAD_OK\\n");
+    record("STAGE=ROM_LOAD_OK\n");
     core->baseVideoSize(core, &w, &h);
-    if (w != GBA_WIDTH || h != GBA_HEIGHT) { record("STAGE=VIDEO_SIZE_UNEXPECTED\\n"); return 1; }
+    if (w != GBA_WIDTH || h != GBA_HEIGHT) { record("STAGE=VIDEO_SIZE_UNEXPECTED\n"); return 1; }
     core->setVideoBuffer(core, framebuffer, GBA_WIDTH);
     core->reset(core);
-    record("STAGE=CORE_RESET_OK\\n");
+    record("STAGE=CORE_RESET_OK\n");
     return 0;
 }
 

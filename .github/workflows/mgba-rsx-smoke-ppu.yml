@@ -1,0 +1,71 @@
+name: mGBA PS3 RSX smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/mgba-rsx-smoke-ppu.yml"
+      - "tests/rsx-smoke/**"
+  pull_request:
+    paths:
+      - ".github/workflows/mgba-rsx-smoke-ppu.yml"
+      - "tests/rsx-smoke/**"
+permissions:
+  contents: read
+jobs:
+  build-rsx-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libelf-dev make wget zlib1g-dev libgmp-dev libssl-dev
+      - name: Download PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Build RSX diagnostic frontend
+        run: |
+          set -euxo pipefail
+          make -C tests/rsx-smoke 2>&1 | tee rsx-smoke-build.log
+          test -s tests/rsx-smoke/mgba_ps3_rsx_smoke.elf
+          cp tests/rsx-smoke/mgba_ps3_rsx_smoke.elf .
+          file mgba_ps3_rsx_smoke.elf
+          readelf -h mgba_ps3_rsx_smoke.elf | tee rsx-smoke-elf-header.txt
+          grep -q "ELF64" rsx-smoke-elf-header.txt
+          grep -q "PowerPC64" rsx-smoke-elf-header.txt
+      - name: Package RSX diagnostic frontend
+        run: |
+          set -euo pipefail
+          make -C tests/rsx-smoke pkg 2>&1 | tee rsx-smoke-package.log
+          cp tests/rsx-smoke/mgba_ps3_rsx_smoke.self .
+          cp tests/rsx-smoke/mgba_ps3_rsx_smoke.pkg .
+          cp tests/rsx-smoke/mgba_ps3_rsx_smoke.gnpdrm.pkg .
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-rsx-smoke
+          if-no-files-found: error
+          path: |
+            mgba_ps3_rsx_smoke.elf
+            mgba_ps3_rsx_smoke.self
+            mgba_ps3_rsx_smoke.pkg
+            mgba_ps3_rsx_smoke.gnpdrm.pkg
+            rsx-smoke-elf-header.txt
+            rsx-smoke-build.log
+            rsx-smoke-package.log

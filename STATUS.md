@@ -1,5 +1,12 @@
 # Estado del proyecto
 
+## Validación física del core init
+
+El usuario reportó en PS3 real: `MAIN_REACHED`, `CORE_CREATE_OK`, `CONFIG_INIT_OK`, `CORE_INIT_OK`, `BASE_VIDEO_SIZE_240X160` y `CORE_DEINIT_OK`. Prueba de inicialización y liberación exitosa; no demuestra ejecución de ROM ni vídeo. Workflow de origen: [50708769981](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50708769981).
+
+Siguiente prueba: [ROM load](tests/mgba-rom-load/README.md), [workflow](https://github.com/Yankeeweb/mGBA-to-PS3/actions/workflows/mgba-rom-load-ppu.yml). Pendiente de compilación y prueba física.
+
+
 **Fecha de actualización:** 2026-12-21  
 **Fase:** integración del core mGBA GBA en PPU; compilación de la biblioteca validada y prueba de inicialización en corrección de compatibilidad del frontend.
 

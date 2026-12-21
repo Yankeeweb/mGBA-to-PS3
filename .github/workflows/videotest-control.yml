@@ -1,0 +1,67 @@
+name: mGBA PS3 upstream VideoTest control
+on:
+  workflow_dispatch:
+  push:
+    branches: [ diagnostic/upstream-videotest-control ]
+    paths:
+      - ".github/workflows/videotest-control.yml"
+      - "tests/videotest-control/**"
+permissions:
+  contents: read
+jobs:
+  build-videotest-control:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev cmake
+      - name: Download pinned PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Build control frontend
+        run: |
+          set -euxo pipefail
+          make -C tests/videotest-control 2>&1 | tee videotest-control-build.log
+          test -s tests/videotest-control/mgba_ps3_videotest_control.elf
+          cp tests/videotest-control/mgba_ps3_videotest_control.elf .
+          file mgba_ps3_videotest_control.elf
+          readelf -h mgba_ps3_videotest_control.elf | tee videotest-control-elf-header.txt
+          grep -q "ELF64" videotest-control-elf-header.txt
+          grep -q "PowerPC64" videotest-control-elf-header.txt
+      - name: Package control frontend
+        run: |
+          set -euo pipefail
+          make -C tests/videotest-control pkg 2>&1 | tee videotest-control-package.log
+          cp tests/videotest-control/mgba_ps3_videotest_control.self .
+          cp tests/videotest-control/mgba_ps3_videotest_control.pkg .
+          cp tests/videotest-control/mgba_ps3_videotest_control.gnpdrm.pkg .
+      - name: Upload control artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-videotest-control
+          if-no-files-found: error
+          path: |
+            mgba_ps3_videotest_control.elf
+            mgba_ps3_videotest_control.self
+            mgba_ps3_videotest_control.pkg
+            mgba_ps3_videotest_control.gnpdrm.pkg
+            videotest-control-elf-header.txt
+            videotest-control-build.log
+            videotest-control-package.log

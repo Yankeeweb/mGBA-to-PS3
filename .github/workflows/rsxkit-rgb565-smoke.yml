@@ -1,0 +1,59 @@
+name: rsxkit RGB565 framebuffer smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [ experiment/rsxkit-rgb565-smoke ]
+    paths:
+      - ".github/workflows/rsxkit-rgb565-smoke.yml"
+      - "tests/rsxkit-rgb565-smoke/**"
+permissions:
+  contents: read
+jobs:
+  build-rgb565-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev cmake
+      - name: Download pinned PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Checkout rsxkit v0.1.0
+        run: |
+          git clone --depth 1 --branch v0.1.0 https://github.com/ricowp81/rsxkit.git rsxkit
+          command -v cgcomp
+          command -v bin2s
+      - name: Build rsxkit and RGB565 test PKG
+        run: |
+          set -euxo pipefail
+          make -C tests/rsxkit-rgb565-smoke pkg 2>&1 | tee rsxkit-rgb565-build.log
+          test -s tests/rsxkit-rgb565-smoke/build/rsxkit_rgb565_smoke.pkg
+          test -s tests/rsxkit-rgb565-smoke/build/rsxkit_rgb565_smoke.gnpdrm.pkg
+          cp tests/rsxkit-rgb565-smoke/build/rsxkit_rgb565_smoke.pkg .
+          cp tests/rsxkit-rgb565-smoke/build/rsxkit_rgb565_smoke.gnpdrm.pkg .
+      - name: Upload RGB565 test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rsxkit-rgb565-smoke
+          if-no-files-found: error
+          path: |
+            rsxkit_rgb565_smoke.pkg
+            rsxkit_rgb565_smoke.gnpdrm.pkg
+            rsxkit-rgb565-build.log

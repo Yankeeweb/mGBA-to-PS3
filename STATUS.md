@@ -1,51 +1,60 @@
 # Estado del proyecto
 
 **Actualizado:** 2026-12-21  
-**Fase actual:** core GBA ejecutado en PS3 real; V2 del diagnóstico RSX compilada y empaquetada, pendiente de prueba HDMI física.
+**Fase actual:** core GBA ejecutado en PS3 real; V1 y V2 del diagnóstico RSX fallaron visualmente (pantalla negra). V3 está en desarrollo/CI, todavía no autorizado para instalar.
 
 ## Validación física del core init y primer fotograma
 
-La prueba anterior confirmó creación, inicialización y liberación de `mCore`, y luego ejecución de un fotograma real documentada en [testing/ps3-first-frame-validation-2026-12-21.md](testing/ps3-first-frame-validation-2026-12-21.md).
+La prueba anterior confirmó creación, inicialización y liberación de mCore, y luego ejecución de un fotograma real documentada en testing/ps3-first-frame-validation-2026-12-21.md.
 
 ## Hechos confirmados
 
 - Consola de prueba: PS3 Super Slim, firmware 4.93, HEN 3.6.0.
-- El frontend PPU compilado contra mGBA alcanzó `CORE_INIT_OK`.
-- El VFS FD abrió la ROM en `/dev_hdd0/ROMS/mgba_test.gba`, la validó y la cargó.
-- `core->reset()` terminó y `core->runFrame()` retornó.
-- `core->getPixels()` devolvió un puntero válido y stride 240.
-- El core reportó `FRAME_COUNTER=1`; checksum FNV-1a `7E883F35`.
+- El frontend PPU compilado contra mGBA alcanzó CORE_INIT_OK.
+- El VFS FD abrió la ROM en /dev_hdd0/ROMS/mgba_test.gba, la validó y la cargó.
+- core->reset() terminó y core->runFrame() retornó.
+- core->getPixels() devolvió un puntero válido y stride 240.
+- El core reportó FRAME_COUNTER=1; checksum FNV-1a 7E883F35.
 - ROM unload y core deinit terminaron correctamente.
 - Esto confirma ejecución de un fotograma y acceso al framebuffer en hardware físico. No confirma imagen visible por HDMI, audio, entrada, guardados ni rendimiento sostenido.
 - No se requiere RPCS3 ni instalar Linux en el PC del usuario.
 
-## RSX: resultado de la primera prueba física
+## RSX: V1 y V2 fallaron en la prueba visual
 
-El primer PKG registró inicialización RSX, configuración de vídeo, registro de dos buffers, flip y cierre. Sin embargo, el usuario confirmó pantalla negra desde el lanzamiento y bloqueo de la consola hasta reiniciarla. El log no demuestra que la imagen llegara a ser visible. La primera prueba se considera **fallida/no aceptada**.
+- V1 registró inicialización RSX, configuración, buffers, flip y cierre, pero la pantalla permaneció negra y la consola quedó bloqueada hasta reiniciar.
+- V2 registró RSX_INIT_OK, RSX_IDLE_OK, VIDEO_CONFIGURED, buffers, FIRST_FLIP_DONE y RSX_FINISH_OK; el usuario confirmó nuevamente pantalla negra.
+- Estos registros solo demuestran que el flujo llegó a las llamadas y escribió sus marcas. No prueban scanout HDMI visible.
+- No volver a instalar ni ejecutar V1 o V2.
 
-Se comparó el código con los ejemplos oficiales de PSL1GHT `samples/graphics/videoTest` y `samples/graphics/rsxtest`. V2 añade espera RSX-idle previa a `videoConfigure`, pitch XRGB compacto (`width * 4`, 7680 bytes a 1920 píxeles), validación del estado de vídeo y del formato/pitch configurados, comprobación de retornos y liberación de recursos en orden. CI pasó en [run 50809093551](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50809093551); el ELF es ELF64 big-endian PowerPC64 ABI V1, el build no produjo warnings y el PKG CEX se generó con 52.080 bytes (SHA-256 `b7f2d8dc04e8e2eba0b4028cd9734f17ebdfbb0798f14926104295a15fe36dc5`). El paquete aún no fue probado en la PS3 física. Estas correcciones siguen siendo hipótesis hasta validar la imagen HDMI.
+## RSX: V3 en desarrollo
+
+V3 agrega telemetría del dispositivo/salida de vídeo y del estado bruto devuelto por videoGetState; registra modo, resolución, scan mode, aspecto, refresh flags, tipo/estado de dispositivo y disponibilidad del modo. También adopta la convención de primer flip de PSL1GHT videoTest (buffer 1 primero, flush y espera del estado de flip) y corrige el terminador de línea del log de limpieza.
+
+Se detectó una ambigüedad en el SDK: video.h declara VIDEO_STATE_DISABLED=0 y VIDEO_STATE_ENABLED=1, pero el ejemplo upstream videoTest acepta state.state==0 tras comentar que está comprobando que la pantalla esté habilitada. V3 conserva la condición del ejemplo y registra el valor bruto; no se afirma que esta discrepancia sea la causa de la pantalla negra.
+
+El nuevo código está en tests/rsx-smoke/source/main.c y el título del paquete es V3. La compilación CI y la inspección del PKG deben pasar antes de entregarlo. No probar en la consola hasta recibir un enlace verificado al PKG nuevo.
 
 ## Auditorías y documentos
 
-- `research/ps3gba-submodules.md`: submódulos y estructura de referencia.
-- `research/patch-audit.md`: alcance y riesgos de seis parches.
-- `research/ppu-core-source-audit-2026-12-20.md`: auditoría de Makefile, toolchain y fuentes.
-- `research/ppu-build-risk-audit-2026-12-20.md`: riesgos del VFS FD, threading y selección de fuentes en Generic.
-- `research/rsx-presentation-audit-2026-12-21.md`: auditoría RSX y diagnóstico de pantalla negra.
-- `tests/rsx-smoke/README.md`: test RSX independiente; V1 falló en la prueba visual física, V2 corregido pendiente de CI/hardware.
-- `architecture/mgba-ppu-integration-plan.md`: etapas de integración.
-- `architecture/jit-audit.md`: cobertura ARM/Thumb, ABI, precisión y riesgos del JIT.
-- `architecture/spu-renderer.md`: diseño y riesgos del renderer SPU.
-- `build/toolchain-audit.md`: toolchain y compilación CI.
-- `testing/ps3hen-observable-validation-2026-12-20.md`: prueba física observable en PS3HEN.
-- `testing/ps3-first-frame-validation-2026-12-21.md`: primer frame ejecutado en PS3 real.
-- `testing/pkg-integrity-analysis-2026-12-20.md`: inspección de PKG/SELF y resultados de PkgLens.
-- `testing/observable-artifact-inspection-2026-12-20.md`: inspección de artefactos de CI.
-- `research/pkg-inspection-tools.md`: herramientas para inspeccionar paquetes.
+- research/ps3gba-submodules.md: submódulos y estructura de referencia.
+- research/patch-audit.md: alcance y riesgos de seis parches.
+- research/ppu-core-source-audit-2026-12-20.md: auditoría de Makefile, toolchain y fuentes.
+- research/ppu-build-risk-audit-2026-12-20.md: riesgos del VFS FD, threading y selección de fuentes en Generic.
+- research/rsx-presentation-audit-2026-12-21.md: auditoría RSX y diagnóstico de pantalla negra.
+- tests/rsx-smoke/README.md: versiones V1/V2 fallidas y diagnóstico V3.
+- architecture/mgba-ppu-integration-plan.md: etapas de integración.
+- architecture/jit-audit.md: cobertura ARM/Thumb, ABI, precisión y riesgos del JIT.
+- architecture/spu-renderer.md: diseño y riesgos del renderer SPU.
+- build/toolchain-audit.md: toolchain y compilación CI.
+- testing/ps3hen-observable-validation-2026-12-20.md: prueba física observable en PS3HEN.
+- testing/ps3-first-frame-validation-2026-12-21.md: primer frame ejecutado en PS3 real.
+- testing/pkg-integrity-analysis-2026-12-20.md: inspección de PKG/SELF y resultados de PkgLens.
+- testing/observable-artifact-inspection-2026-12-20.md: inspección de artefactos de CI.
+- research/pkg-inspection-tools.md: herramientas para inspeccionar paquetes.
 
 ## Decisiones actuales
 
-- Mantener mGBA fijado en SHA `52de910807c0178d6cfb088aa350952569e8f08f`.
+- Mantener mGBA fijado en SHA 52de910807c0178d6cfb088aa350952569e8f08f.
 - Construir primero GBA para PPU; GB/GBC pueden esperar.
 - Mantener renderer software PPU. SPU/JIT quedan fuera del primer hito.
 - Probar inicialmente sin pthreads.

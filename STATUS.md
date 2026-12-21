@@ -82,9 +82,9 @@ Se detectó una ambigüedad en el SDK: video.h declara VIDEO_STATE_DISABLED=0 y 
 
 ## PkgLens: inspección del PKG RSX V3
 
-El usuario publicó la captura `smoke test v3.png`. PkgLens muestra PKG estructuralmente legible (magic, tamaño, región de datos, metadata e item table: OK), pero falla Header SHA-1, Header CMAC y Header ECDSA. La captura identifica `mGBA PS3 RSX Smoke Test V3`, Content ID `UP0001-MGBA00006_00-0000000000000000` y tamaño 52.656 bytes. No muestra nombre de archivo ni hash, por lo que no permite distinguir entre los dos PKG del artefacto CI, ambos del mismo tamaño.
+El usuario publicó la captura `smoke test v3.png`. PkgLens muestra PKG estructuralmente legible (magic, tamaño, región de datos, metadata e item table: OK), pero falla Header SHA-1, Header CMAC y Header ECDSA. La captura identifica `mGBA PS3 RSX Smoke Test V3`, Content ID `UP0001-MGBA00006_00-0000000000000000`, tipo PS3 Retail y tamaño 52.656 bytes. El cruce con el `ppu_rules` fijado por CI indica que corresponde al PKG `.gnpdrm.pkg` finalizado; falta el hash del archivo para cerrar trazabilidad absoluta.
 
-Conclusión: no declarar firma Retail válida ni integridad criptográfica verificada. Los fallos tampoco prueban por sí solos que HEN no pueda instalarlo. No resignar ni editar cabeceras a ciegas. Informe: [testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md](testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md).
+Conclusión: no declarar firma Retail válida ni integridad criptográfica verificada. Los fallos tampoco prueban por sí solos que HEN no pueda instalarlo. El finalizador PSL1GHT establece el flag Retail y escribe un SHA-1, pero no genera CMAC/ECDSA; PkgLens tampoco acepta el SHA-1. Esta discrepancia requiere comparar el archivo exacto y el verificador antes de cambiar el pipeline. No resignar ni editar cabeceras a ciegas. Informe: [testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md](testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md).
 
 ## Límites de lo demostrado
 

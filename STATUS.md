@@ -43,6 +43,10 @@ Se detectó una ambigüedad en el SDK: video.h declara VIDEO_STATE_DISABLED=0 y 
 - V3 es un diagnóstico RSX independiente; no contiene todavía el emulador mGBA.
 - No integrar todavía mGBA con RSX: primero se necesita confirmar un patrón de color visible en hardware.
 
+### Resultado de telemetría V3 en PS3 física (2026-12-21)
+
+El usuario aportó log que alcanza `COLOR_PATTERN_PRESENTED`: detecta un dispositivo HDMI (port type 1), informa modo disponible, 1080p progresivo/16:9/59.94, configura XRGB con pitch 7680, registra buffers, envía el primer flip y obtiene estado idle sin timeout. Esto es un avance sobre la inicialización, pero **no confirma que el patrón sea visible en la pantalla**. `VIDEO_STATE_RAW=0` y `VIDEO_STATE_AFTER_CONFIG=0` reproducen el valor que acepta el sample upstream; `VIDEO_DEVICE_STATE=1` es un campo distinto del dispositivo. No cambiar la condición de estado sin evidencia adicional. El log no incluye salida limpia (`EXIT_REQUESTED` / `RSX_FINISH_OK`). Informe: [testing/rsx-v3-hardware-result-2026-12-21.md](testing/rsx-v3-hardware-result-2026-12-21.md).
+
 ## Auditorías y documentos
 
 - research/ps3gba-submodules.md: submódulos y estructura de referencia.

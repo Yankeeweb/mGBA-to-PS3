@@ -31,7 +31,7 @@ The test intentionally avoids shaders, textures, rsxkit, and mGBA. It isolates d
 
 ## PS3 test
 
-Do not install or run V2 until its CI build and package inspection have completed. Once released, install with HEN enabled and launch **mGBA PS3 RSX Smoke Test V2**. The expected visible result is eight vertical color bars (white, yellow, cyan, green, magenta, red, blue, black), with alternating black/white calibration stripes at the top and bottom. Press Cross to exit.
+V2's CI build and package inspection passed in [workflow run 50809093551](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50809093551). The PKG is 52,080 bytes; SHA-256: `b7f2d8dc04e8e2eba0b4028cd9734f17ebdfbb0798f14926104295a15fe36dc5`. This still does not establish that it works on physical hardware. If you choose to test it, install with HEN enabled and launch **mGBA PS3 RSX Smoke Test V2**. The expected visible result is eight vertical color bars (white, yellow, cyan, green, magenta, red, blue, black), with alternating black/white calibration stripes at the top and bottom. Press Cross to exit.
 
 The log is written to:
 

@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v0.1.0 https://github.com/ricowp81/rsxkit.git rsxkit
-          git -C rsxkit apply "$GITHUB_WORKSPACE/patches/rsxkit-psl1ght-parameter-index.patch"
+          git -C rsxkit apply --recount "$GITHUB_WORKSPACE/patches/rsxkit-psl1ght-parameter-index.patch"
           ! grep -q "const_start" rsxkit/src/draw3d.c
           test -x "$PS3DEV/bin/rsx-cgc"
           ln -sf "$PS3DEV/bin/rsx-cgc" "$PS3DEV/bin/cgcomp"

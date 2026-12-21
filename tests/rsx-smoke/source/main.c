@@ -26,6 +26,7 @@ static u32 *color_buffer[FRAME_BUFFER_COUNT];
 static u32 color_offset[FRAME_BUFFER_COUNT];
 static u32 display_width, display_height, color_pitch;
 static volatile int running = 1;
+static int flip_pending = 0;
 
 static void record(const char *s) {
     u64 written = 0, len = 0;

@@ -1,0 +1,41 @@
+.SUFFIXES:
+ifeq ($(strip $(PSL1GHT)),)
+$(error "Please set PSL1GHT in your environment.")
+endif
+include $(PSL1GHT)/ppu_rules
+PROGRAM := rsxkit_rgb565_smoke
+TITLE := rsxkit RGB565 test
+APPID := RSXK00002
+CONTENTID := UP0001-$(APPID)_00-0000000000000000
+HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+LIB := $(abspath $(HERE)/../../rsxkit)
+OUT := $(HERE)/build
+OBJ := $(OUT)/obj
+MACHDEP := -mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections
+CFLAGS := -std=gnu11 -O2 -Wall -Wextra $(MACHDEP) -I$(PSL1GHT)/ppu/include -I$(LIB)/include
+.PHONY: all pkg clean
+all: $(OUT)/$(PROGRAM).elf $(OUT)/$(PROGRAM).self
+pkg: $(OUT)/$(PROGRAM).pkg
+$(OUT)/librsxkit.a:
+	$(MAKE) --no-print-directory -C $(LIB) OUT=$(OUT)/rsxkit
+	@test -s $(OUT)/rsxkit/librsxkit.a
+$(OBJ)/main.o: $(HERE)/main.c
+	@mkdir -p $(@D)
+	ppu-gcc $(CFLAGS) -c $< -o $@
+$(OUT)/$(PROGRAM).raw.elf: $(OBJ)/main.o $(OUT)/librsxkit.a
+	ppu-gcc $(MACHDEP) -L$(PSL1GHT)/ppu/lib $^ -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm -o $@
+$(OUT)/$(PROGRAM).elf: $(OUT)/$(PROGRAM).raw.elf
+	ppu-strip $< -o $@
+	sprxlinker $@
+$(OUT)/$(PROGRAM).self: $(OUT)/$(PROGRAM).elf
+	make_self $< $@ >/dev/null
+$(OUT)/$(PROGRAM).pkg: $(OUT)/$(PROGRAM).elf $(PS3DEV)/bin/ICON0.PNG
+	rm -rf $(OBJ)/pkg && mkdir -p $(OBJ)/pkg/USRDIR
+	cp $(PS3DEV)/bin/ICON0.PNG $(OBJ)/pkg/ICON0.PNG
+	make_self_npdrm $< $(OBJ)/pkg/USRDIR/EBOOT.BIN $(CONTENTID) >/dev/null
+	sfo --title "$(TITLE)" --appid "$(APPID)" -f $(PS3DEV)/bin/sfo.xml $(OBJ)/pkg/PARAM.SFO
+	pkg --contentid $(CONTENTID) $(OBJ)/pkg/ $@
+	cp $@ $(basename $@).gnpdrm.pkg
+	package_finalize $(basename $@).gnpdrm.pkg
+clean:
+	rm -rf $(OUT)

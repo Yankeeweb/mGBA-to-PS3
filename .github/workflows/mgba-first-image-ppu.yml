@@ -2,7 +2,7 @@ name: mGBA PPU first image test
 on:
   workflow_dispatch:
   push:
-    branches: [ integration/mgba-rsx-first-image, feature/gba-pad-input-loop, feature/perf-framebuffer-blit, diagnostic/perf-timing-breakdown ]
+    branches: [ integration/mgba-rsx-first-image, feature/gba-pad-input-loop, feature/perf-framebuffer-blit, diagnostic/perf-timing-breakdown, experiment/perf-rgb565-lut ]
     paths:
       - ".github/workflows/mgba-first-image-ppu.yml"
       - "tests/mgba-first-image/**"

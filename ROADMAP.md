@@ -9,21 +9,21 @@
 - [x] Auditar dependencias, licencias y scripts de compilación.
 - [x] Documentar la prueba PPU observable ejecutada en PS3HEN.
 
-## Fase 1 — Base PPU reproducible (smoke test completado; integración mGBA pendiente)
+## Fase 1 — Base PPU reproducible (completada)
 - [x] Compilar ELF PPU, SELF y PKG mediante CI.
 - [x] Instalar y ejecutar el PKG observable en PS3 Super Slim/HEN.
 - [x] Confirmar escritura sysFs y lectura del archivo marcador.
-- [x] Registrar hashes, inspección de artefactos y resultados.
-- [ ] Construir mGBA como biblioteca estática PPU (workflow aislado creado; ejecución inicial pendiente).
-- [ ] Enlazar un frontend mínimo contra el core GBA.
-- [ ] Guardar ELF, mapa del linker y logs como artefactos.
-- [ ] Confirmar en consola el arranque del frontend enlazado con mGBA.
+- [x] Construir mGBA como biblioteca estática PPU.
+- [x] Enlazar un frontend mínimo contra el core GBA.
+- [x] Guardar ELF, SELF, PKG y logs como artefactos.
+- [x] Confirmar en consola el arranque del frontend enlazado con mGBA.
 
-## Fase 2 — Integración funcional mínima
-- [ ] Crear y destruir una instancia `mCore` GBA.
-- [ ] Cargar una ROM GBA desde almacenamiento PS3.
-- [ ] Ejecutar un frame y generar framebuffer 240×160.
+## Fase 2 — Ejecución mínima del core (parcialmente completada)
+- [x] Crear y destruir una instancia `mCore` GBA en PS3 real.
+- [x] Cargar y validar una ROM GBA desde almacenamiento PS3.
+- [x] Ejecutar un fotograma y obtener framebuffer 240×160.
 - [ ] Presentar imagen mediante RSX.
+- [ ] Ejecutar frames sostenidos con sincronización estable.
 - [ ] Leer controles.
 - [ ] Guardar y restaurar SRAM/Flash/EEPROM.
 - [ ] Integrar audio.

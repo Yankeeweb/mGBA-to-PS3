@@ -65,6 +65,9 @@ int main(void) {
     core->setVideoBuffer(core, framebuffer, GBA_WIDTH);
     record("STAGE=VIDEO_BUFFER_SET\n");
 
+    core->reset(core);
+    record("STAGE=CORE_RESET_OK\n");
+
     core->runFrame(core);
     record("STAGE=RUN_FRAME_RETURNED\n");
     core->getPixels(core, &pixels, &stride);

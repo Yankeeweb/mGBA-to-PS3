@@ -1,4 +1,5 @@
 name: rsxkit RGB565 framebuffer smoke test
+# Rebuild after correcting Makefile path resolution.
 on:
   workflow_dispatch:
   push:

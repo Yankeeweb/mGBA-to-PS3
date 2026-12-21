@@ -58,7 +58,7 @@ static void fill_pattern(u32 *buffer) {
 static int init_video(void) {
     videoState state;
     videoResolution resolution;
-    videoConfiguration config;
+    videoConfiguration config, current_config;
     if (videoGetState(VIDEO_PRIMARY, 0, &state) != 0) {
         record("STAGE=VIDEO_STATE_FAILED\n");
         return 1;
@@ -68,11 +68,15 @@ static int init_video(void) {
         record("STAGE=VIDEO_RESOLUTION_FAILED\n");
         return 2;
     }
-    memset(&config, 0, sizeof(config));
+    if (videoGetConfiguration(VIDEO_PRIMARY, &current_config, NULL) != 0 ||
+        current_config.pitch < (u32)resolution.width * 4u) {
+        record("STAGE=VIDEO_CONFIGURATION_READ_FAILED\\n");
+        return 3;
+    }
+    config = current_config;
     config.resolution = state.displayMode.resolution;
     config.format = VIDEO_BUFFER_FORMAT_XRGB;
     config.aspect = state.displayMode.aspect;
-    config.pitch = (u32)resolution.width * 4u;
     if (videoConfigure(VIDEO_PRIMARY, &config, NULL, 0) != 0) {
         record("STAGE=VIDEO_CONFIGURE_FAILED\n");
         return 3;
@@ -137,6 +141,8 @@ int main(void) {
     record("STAGE=DISPLAY_BUFFERS_OK\n");
     (void)snprintf(line, sizeof(line), "DISPLAY_SIZE=%ux%u\n",
                    display_width, display_height);
+    record(line);
+    (void)snprintf(line, sizeof(line), "DISPLAY_PITCH=%u\\n", color_pitch);
     record(line);
 
     ioPadInit(7);

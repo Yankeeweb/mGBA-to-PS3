@@ -70,7 +70,7 @@ static int init_video(void) {
     }
     if (videoGetConfiguration(VIDEO_PRIMARY, &current_config, NULL) != 0 ||
         current_config.pitch < (u32)resolution.width * 4u) {
-        record("STAGE=VIDEO_CONFIGURATION_READ_FAILED\\n");
+        record("STAGE=VIDEO_CONFIGURATION_READ_FAILED\n");
         return 3;
     }
     config = current_config;
@@ -83,7 +83,7 @@ static int init_video(void) {
     }
     display_width = resolution.width;
     display_height = resolution.height;
-    color_pitch = display_width * 4u;
+    color_pitch = config.pitch;
     record("STAGE=VIDEO_CONFIGURED\n");
     return 0;
 }
@@ -143,6 +143,8 @@ int main(void) {
                    display_width, display_height);
     record(line);
     (void)snprintf(line, sizeof(line), "DISPLAY_PITCH=%u\\n", color_pitch);
+    record(line);
+    (void)snprintf(line, sizeof(line), "DISPLAY_PITCH=%u\n", color_pitch);
     record(line);
 
     ioPadInit(7);

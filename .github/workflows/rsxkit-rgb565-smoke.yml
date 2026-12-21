@@ -52,6 +52,17 @@ jobs:
               raise SystemExit("Could not identify RSXKit source-list declaration")
           mk.write_text(ms.replace(old_sources, new_sources, 1))
           print("Configured RSXKit 2D framebuffer-only source set")
+          mk_text = mk.read_text()
+          shader_rules = [
+              ("$(VERB)cgcomp -v $< $@", "$(VERB)cgcomp -quiet -profile rsx_vp -bin $(CGCFLAGS) -o $@ $<"),
+              ("$(VERB)cgcomp -f $(CGFLAGS) $< $@", "$(VERB)cgcomp -quiet -profile rsx_fp -bin $(CGFLAGS) -o $@ $<"),
+          ]
+          for old_rule, new_rule in shader_rules:
+              if mk_text.count(old_rule) != 1:
+                  raise SystemExit("Expected exactly one RSXKit shader rule: " + old_rule)
+              mk_text = mk_text.replace(old_rule, new_rule, 1)
+          mk.write_text(mk_text)
+          print("Updated RSXKit shader commands to pinned PSL1GHT rsx-cgc syntax")
           p = Path("rsxkit/src/draw3d.c")
           s = p.read_text()
           replacements = [

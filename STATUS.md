@@ -80,6 +80,12 @@ Se detectó una ambigüedad en el SDK: video.h declara VIDEO_STATE_DISABLED=0 y 
 5. **P6 — Guardados:** SRAM/Flash/EEPROM y persistencia.
 6. **P7 — Audio:** salida estable con buffering.
 
+## PkgLens: inspección del PKG RSX V3
+
+El usuario publicó la captura `smoke test v3.png`. PkgLens muestra PKG estructuralmente legible (magic, tamaño, región de datos, metadata e item table: OK), pero falla Header SHA-1, Header CMAC y Header ECDSA. La captura identifica `mGBA PS3 RSX Smoke Test V3`, Content ID `UP0001-MGBA00006_00-0000000000000000` y tamaño 52.656 bytes. No muestra nombre de archivo ni hash, por lo que no permite distinguir entre los dos PKG del artefacto CI, ambos del mismo tamaño.
+
+Conclusión: no declarar firma Retail válida ni integridad criptográfica verificada. Los fallos tampoco prueban por sí solos que HEN no pueda instalarlo. No resignar ni editar cabeceras a ciegas. Informe: [testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md](testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md).
+
 ## Límites de lo demostrado
 
 Todavía no hay un emulador jugable completo. Se ejecutó un solo fotograma y se leyó el framebuffer en CPU; no se ha presentado por RSX. Tampoco se han validado compatibilidad de juegos, rendimiento, audio, controles, guardados, link cable, renderer SPU ni JIT. Los resultados de PkgLens (fallos de verificaciones criptográficas) se conservan en su informe; la instalación/ejecución de un PKG se registra como observación independiente, no como autenticación criptográfica.

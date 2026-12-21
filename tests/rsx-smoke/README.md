@@ -35,7 +35,7 @@ The test intentionally avoids shaders, textures, rsxkit, and mGBA. It isolates d
 
 ## PS3 test
 
-**Do not install V3 until its CI build passes and the PKG has been inspected.** A successful CI build or a COLOR_PATTERN_PRESENTED log is not proof of video output. The milestone is accepted only after the user confirms the pattern is visible on the physical PS3 and supplies the log.
+V3 CI build passed and the user inspected a V3 PKG with PkgLens. Its structure checks passed, but Header SHA-1, CMAC, and ECDSA checks failed; the screenshot does not identify which of the two same-size PKGs was inspected. See [the V3 PkgLens report](../../testing/pkg-integrity-analysis-2026-12-21-rsx-v3.md). Do not describe the package as cryptographically authenticated. A successful CI build, successful installation, or COLOR_PATTERN_PRESENTED log is not proof of video output. The milestone is accepted only after the user confirms the pattern is visible on the physical PS3 and supplies the log.
 
 The log is written to:
 

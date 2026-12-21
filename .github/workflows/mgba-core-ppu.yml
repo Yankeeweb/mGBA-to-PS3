@@ -95,7 +95,7 @@ jobs:
           test -s "$lib"
           cp "$lib" libmgba-ps3-ppu.a
           "$PS3DEV/ppu/bin/ppu-ar" t libmgba-ps3-ppu.a | tee mgba-archive-contents.txt
-          grep -E 'core\\.c\\.obj|vfs\\.c\\.obj|vfs-fd\\.c\\.obj' mgba-archive-contents.txt
+          grep -E 'core[.]c[.]obj|vfs[.]c[.]obj|vfs-fd[.]c[.]obj' mgba-archive-contents.txt
           find mgba-build -path '*/CMakeFiles/mgba.dir/flags.make' -print -exec cat {} \; > mgba-generated-flags.txt
           grep -R "vfs-fd.c" mgba-build/CMakeFiles mgba-build/src 2>/dev/null > mgba-vfs-fd-selection.txt || true
           printf 'Pinned mGBA: %s\n' "$MGBA_COMMIT" > mgba-source-revision.txt

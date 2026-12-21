@@ -304,7 +304,7 @@ int main(void) {
                 if (padinfo.status[i]) {
                     if (ioPadGetData(i, &paddata) == 0) {
                         /* L3 + R3 is the emulator exit chord; Cross remains GBA A. */
-                        if (paddata.BTN_L3 && paddata.BTN_R3) running = 0;
+                        if (paddata.BTN_START && paddata.BTN_SELECT) running = 0;
                         if (paddata.BTN_CROSS)    keys |= 1u << GBA_KEY_A;
                         if (paddata.BTN_CIRCLE)   keys |= 1u << GBA_KEY_B;
                         if (paddata.BTN_SELECT)   keys |= 1u << GBA_KEY_SELECT;

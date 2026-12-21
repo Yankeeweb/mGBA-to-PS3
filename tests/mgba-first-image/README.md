@@ -13,7 +13,7 @@ Based on the hardware-tested first-image integration. This branch adds the first
 | D-pad | D-pad |
 | L1 | L |
 | R1 | R |
-| L3 + R3 together | Exit emulator |
+| Start + Select together | Exit emulator |
 
 The mGBA core receives the active key mask through `core->setKeys(core, keys)` before each `runFrame`. The mapping uses mGBA's GBA key enum and PSL1GHT's `padData` button fields.
 
@@ -22,7 +22,7 @@ The mGBA core receives the active key mask through `core->setKeys(core, keys)` b
 - Continuous loop; no automatic 600-frame timeout.
 - VSync remains enabled.
 - Sysutil exit callback remains enabled.
-- L3 + R3 is the exit chord so Cross can be used as GBA A.
+- Start + Select is the exit chord. The GBA Start and Select inputs are suppressed while both buttons are held together.
 - Frame progress is logged every 600 emulated frames.
 
 ## Important limitations

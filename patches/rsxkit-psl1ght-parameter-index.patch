@@ -1,0 +1,26 @@
+diff --git a/src/draw3d.c b/src/draw3d.c
+index 58698fec1cc42fcd042a625fa20518d463f3dca8..0000000000000000000000000000000000000000 100644
+--- a/src/draw3d.c
++++ b/src/draw3d.c
+@@ -48,7 +48,6 @@ struct vprog {
+ 	rsxVertexProgram *vp;
+ 	void *ucode;
+-	u32 const_start;
+ 	rsxProgramConst *consts[NCONST];
+ 	rsxProgramConst *lerp;
+ 	int block;  /* constantes consecutivas: se suben de una vez */
+@@ -92,7 +91,6 @@ static int vprog_init(struct vprog *p, const u8 *vpo, int lerp)
+ 	p->vp = (rsxVertexProgram *)vpo;
+ 	rsxVertexProgramGetUCode(p->vp, &p->ucode, &size);
+-	p->const_start = p->vp->const_start;
+ 	p->block = 1;
+@@ -222,7 +220,7 @@ static void set_constants(const rsxkit_draw *d, const struct vprog *p)
+ 	if (p->lerp && (!d3.lerp_valid || d3.lerp_t != d3.t)) {
+ 		const float l[4] = { d3.t, 0.0f, 0.0f, 0.0f };
+-		rsxLoadVertexProgramParameterBlock(ctx, p->const_start + p->lerp->index, 1, l);
++		rsxLoadVertexProgramParameterBlock(ctx, p->lerp->index, 1, l);
+@@ -250,7 +248,7 @@ static void set_constants(const rsxkit_draw *d, const struct vprog *p)
+ 		/* No rsxSetVertexProgramConstants: en PSL1GHT f649a08 avanza el
+ 		 * búfer de comandos dos veces (docs/rsx-notes.md). */
+-		rsxLoadVertexProgramParameterBlock(ctx, p->const_start + p->consts[0]->index, NCONST, &c[0][0]);
++		rsxLoadVertexProgramParameterBlock(ctx, p->consts[0]->index, NCONST, &c[0][0]);

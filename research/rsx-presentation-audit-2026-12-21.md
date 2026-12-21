@@ -5,48 +5,63 @@
 
 ## Estado de partida confirmado
 
-El core GBA ya ejecuta un fotograma en PPU y `getPixels()` devuelve un framebuffer válido con stride 240. El renderer actual es software en CPU. El siguiente problema aislado es la inicialización RSX, la transferencia de la imagen y el flip de pantalla.
+El core GBA ejecutó un fotograma en la PS3 física y `getPixels()` devolvió un framebuffer válido con stride 240. El renderer actual es software en CPU. La salida HDMI/RSX aún no está validada.
 
-## Fuentes primarias y referencias técnicas
+## Evidencia de hardware: primera prueba RSX
 
-1. [PSL1GHT — guía rápida de RSX](https://bucanero.github.io/PSL1GHT/rsxqk.html): el ciclo básico requiere crear contexto RSX, configurar modo de vídeo, seleccionar flip VSYNC y reservar buffers en memoria de vídeo. La guía también describe doble buffering.
-2. [PSL1GHT — rsx.h](https://github.com/ps3dev/PSL1GHT/blob/master/ppu/include/rsx/rsx.h): documentación del SDK para gestión de display y RSX.
-3. [PSL1GHT — commands.h](https://bucanero.github.io/PSL1GHT/commands_8h.html): incluye viewport y transferencias DMA como `rsxSetTransferData` y `rsxSetTransferImage`.
-4. [PSL1GHT upstream](https://github.com/ps3dev/PSL1GHT): el SDK incluye muestras organizadas por subsistema, entre ellas `samples/graphics`, y explica el proceso de compilación con el toolchain PS3.
-5. [rsxkit](https://github.com/ricowp81/rsxkit): biblioteca gráfica genérica para PSL1GHT, licencia MIT, creada dentro de Salsa64. Su README describe inicialización RSX, vídeo con doble buffer y vsync, subida de framebuffer 2D y escalado nearest/linear.
-6. [rsxkit v0.1.0](https://github.com/ricowp81/rsxkit/releases/tag/v0.1.0): publica un ejemplo PKG y un paquete de biblioteca estática para PSL1GHT. La release declara que la API funciona en hardware real, pero puede cambiar antes de 1.0.
+El primer PKG produjo este registro:
 
-## Candidato preferido para evaluación: rsxkit
+```text
+STAGE=RSX_INIT_OK
+STAGE=VIDEO_CONFIGURED
+STAGE=DISPLAY_BUFFERS_OK
+DISPLAY_SIZE=1920x1080
+DISPLAY_PITCH=8192
+STAGE=FIRST_FLIP_DONE
+STAGE=COLOR_PATTERN_PRESENTED
+STAGE=EXIT_REQUESTED
+STAGE=RSX_FINISH_OK
+```
 
-La API 2D de rsxkit encaja directamente con nuestro caso:
+El usuario confirmó que la pantalla permaneció negra desde el inicio y que la consola quedó bloqueada hasta reiniciarla. Por tanto, el log prueba que el flujo llegó a esas llamadas y que escribió sus marcas, pero **no prueba scanout visible ni una salida RSX funcional**. La etapa se mantiene fallida/no aceptada.
 
-- `rsxkit_init(NULL)`: inicializa RSX y salida de vídeo.
-- `rsxkit_fb_create(240, 160)`: reserva framebuffer de presentación.
-- `rsxkit_frame_begin(0x000000)`: comienza el cuadro.
-- `rsxkit_fb_upload(fb, pixels, 240, 160, stride_bytes, RSXKIT_RGB565)`: transfiere los píxeles CPU al recurso de textura RSX.
-- `rsxkit_fb_draw(fb, &view, NULL)`: dibuja la imagen escalada.
-- `rsxkit_frame_end()`: programa el flip.
-- `rsxkit_shutdown()`: libera recursos.
+## Auditoría comparativa del código
 
-**Advertencia de formato:** antes de usar `RSXKIT_RGB565` hay que confirmar el tipo real de `mColor` y el orden de canales configurado en esta compilación mGBA (`COLOR_16_BIT`, `COLOR_5_6_5`). El stride de `getPixels()` está expresado en píxeles según la API de mGBA, por lo que el pitch en bytes debe calcularse con `stride * sizeof(mColor)`, no asumirse como 240 bytes.
+Se comparó el test propio con los ejemplos upstream del repositorio [ps3dev/PSL1GHT](https://github.com/ps3dev/PSL1GHT), en particular:
 
-## Riesgos / condiciones antes de integrarlo
+- `samples/graphics/videoTest/source/main.c`
+- `samples/graphics/videoTest/source/rsxutil.c`
+- `samples/graphics/rsxtest/source/rsxutil.cpp`
 
-- La versión v0.1.0 documenta dependencia de `cgcomp`/Cg Toolkit para compilar sus shaders; la release también ofrece una biblioteca estática precompilada. Hay que verificar si la CI actual tiene un compilador Cg compatible o consumir el artefacto precompilado con hash fijado.
-- El artefacto precompilado debe enlazar contra la revisión PSL1GHT que usa el proyecto y pasar una compilación CI antes de incorporarlo.
-- El README de rsxkit exige que todas las llamadas de su API se hagan desde un solo hilo.
-- El ejemplo registra callback de salida del sistema y atiende callbacks; nuestro frontend debe hacerlo para evitar una aplicación que no responda al XMB.
-- Hay reportes de problemas RSX dependientes del hardware incluso cuando una muestra funciona en RPCS3; por eso la aprobación requiere prueba en la PS3 real, no solo CI o emulador.
-- No incorporar el conjunto completo de funciones 3D/posprocesado si solo necesitamos el blit 2D.
+Diferencias relevantes detectadas y corregidas en V2:
 
-## Plan de validación incremental
+1. **Espera de RSX antes de videoConfigure.** El ejemplo `videoTest` invoca una espera de idle basada en labels antes de cambiar la configuración de vídeo. V1 no lo hacía. V2 añade la secuencia de labels y un timeout.
+2. **Pitch.** V1 reutilizaba el pitch leído de la configuración actual, que en la PS3 del usuario fue 8192. El ejemplo upstream configura XRGB con `resolution.width * sizeof(u32)`. Para 1920 píxeles esto da 7680 bytes. V2 adopta el pitch empaquetado y comprueba alineación a 64 bytes.
+3. **Estado de salida.** V2 comprueba que `videoState.state == 0` antes de configurar y verifica el formato/pitch después de `videoConfigure`.
+4. **Resultados y liberación.** V2 comprueba los resultados de `rsxAddressToOffset`, `gcmSetDisplayBuffer` y `gcmSetFlip`; libera buffers RSX antes de `rsxFinish`.
 
-1. RSX smoke test independiente: inicializar salida, limpiar pantalla a un color fijo, flip VSYNC y salir correctamente.
-2. Test de patrón: dibujar una imagen de prueba con bloques de color y bordes para verificar formato, orientación, pitch y escala.
-3. Integración: enviar el framebuffer de mGBA al blit 2D; empezar con nearest-neighbor y aspecto 3:2, centrado.
-4. Bucle: ejecutar `runFrame`, subir y presentar en cada iteración con limitación a la frecuencia objetivo.
-5. Medir tiempo de emulación, upload y espera de flip por separado.
+Estas diferencias son hipótesis técnicas para una segunda prueba, no una explicación causal demostrada del bloqueo. El pitch anterior de 8192 era un valor válido/alineado en términos de tamaño, pero no coincide con la configuración compacta utilizada por el ejemplo upstream.
 
-## Decisión
+## V2: estado
 
-No se modifica todavía el frontend que ya pasó el test de primer fotograma. El RSX se desarrolla primero como prueba separada, para que un fallo de vídeo no vuelva a poner en duda el core GBA que ya está validado. rsxkit es el candidato principal por tener una API de framebuffer 2D y licencia MIT, pero queda sujeto a validación de toolchain y consola.
+Código corregido en `tests/rsx-smoke/source/main.c`. La compilación CI y la inspección del nuevo PKG todavía deben completarse. No instalar V2 hasta que el workflow pase y se compruebe el artefacto.
+
+La aprobación final requiere dos evidencias independientes:
+- log de V2 con las etapas de configuración, buffer y flip;
+- confirmación visual del usuario de que las barras aparecen por HDMI y de que Cross devuelve al XMB sin bloquear la consola.
+
+## Camino posterior
+
+No integrar todavía el framebuffer de mGBA. Una vez validado un patrón visible:
+1. probar un blit 2D independiente;
+2. subir el framebuffer de mGBA y escalar 240×160 con nearest-neighbor;
+3. ejecutar frames sostenidos;
+4. integrar entrada, audio y persistencia.
+
+## Referencias primarias
+
+- [PSL1GHT upstream](https://github.com/ps3dev/PSL1GHT)
+- [PSL1GHT videoTest main.c](https://github.com/ps3dev/PSL1GHT/blob/master/samples/graphics/videoTest/source/main.c)
+- [PSL1GHT videoTest rsxutil.c](https://github.com/ps3dev/PSL1GHT/blob/master/samples/graphics/videoTest/source/rsxutil.c)
+- [PSL1GHT rsxtest rsxutil.cpp](https://github.com/ps3dev/PSL1GHT/blob/master/samples/graphics/rsxtest/source/rsxutil.cpp)
+- [rsxkit](https://github.com/ricowp81/rsxkit), candidato 2D a evaluar después del smoke test.

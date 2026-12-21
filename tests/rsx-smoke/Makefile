@@ -6,7 +6,7 @@ include $(PSL1GHT)/ppu_rules
 TARGET := mgba_ps3_rsx_smoke
 BUILD := build
 SOURCES := source
-TITLE := mGBA PS3 RSX smoke test
+TITLE := mGBA PS3 RSX Smoke Test V2
 APPID := MGBA00006
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)

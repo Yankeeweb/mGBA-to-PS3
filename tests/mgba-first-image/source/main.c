@@ -3,6 +3,7 @@
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
 #include <lv2/sysfs.h>
+#include <lv2/systime.h>
 #include <sysmodule/sysmodule.h>
 #include <sysutil/video.h>
 #include <sysutil/sysutil.h>
@@ -38,6 +39,10 @@ static uint32_t width, height;
 static volatile int running = 1;
 static int pad_initialized;
 static uint32_t frames_presented;
+typedef struct { uint64_t sum, max; } PerfMetric;
+static PerfMetric perf_core, perf_draw, perf_wait, perf_flip;
+static uint64_t perf_window_start;
+static uint32_t perf_window_frames;
 static struct {
     uint32_t *ptr;
     uint32_t offset;
@@ -55,6 +60,49 @@ static void log_number(const char *key, uint32_t value) {
     char line[96];
     (void)snprintf(line, sizeof(line), "%s=%u\n", key, value);
     record(line);
+}
+
+static uint64_t now_us(void) {
+    return (uint64_t)sysGetSystemTime();
+}
+
+static void perf_add(PerfMetric *metric, uint64_t elapsed) {
+    metric->sum += elapsed;
+    if (elapsed > metric->max) metric->max = elapsed;
+}
+
+static void log_u64(const char *key, uint64_t value) {
+    char line[112];
+    (void)snprintf(line, sizeof(line), "%s=%llu\\n", key,
+                   (unsigned long long)value);
+    record(line);
+}
+
+static void perf_report(void) {
+    uint64_t elapsed = now_us() - perf_window_start;
+    uint64_t n = perf_window_frames ? perf_window_frames : 1;
+    uint64_t measured = perf_core.sum + perf_draw.sum +
+                        perf_wait.sum + perf_flip.sum;
+    uint64_t other = elapsed > measured ? elapsed - measured : 0;
+    log_u64("PERF_FRAMES", perf_window_frames);
+    log_u64("PERF_WINDOW_US", elapsed);
+    log_u64("PERF_FPS_X100", elapsed ?
+            ((uint64_t)perf_window_frames * 100000000ULL) / elapsed : 0);
+    log_u64("CORE_AVG_US", perf_core.sum / n);
+    log_u64("CORE_MAX_US", perf_core.max);
+    log_u64("DRAW_AVG_US", perf_draw.sum / n);
+    log_u64("DRAW_MAX_US", perf_draw.max);
+    log_u64("WAIT_AVG_US", perf_wait.sum / n);
+    log_u64("WAIT_MAX_US", perf_wait.max);
+    log_u64("FLIP_AVG_US", perf_flip.sum / n);
+    log_u64("FLIP_MAX_US", perf_flip.max);
+    log_u64("OTHER_AVG_US", other / n);
+    memset(&perf_core, 0, sizeof(perf_core));
+    memset(&perf_draw, 0, sizeof(perf_draw));
+    memset(&perf_wait, 0, sizeof(perf_wait));
+    memset(&perf_flip, 0, sizeof(perf_flip));
+    perf_window_frames = 0;
+    perf_window_start = now_us();
 }
 
 static void sysutil_callback(u64 status, u64 param, void *userdata) {
@@ -328,14 +376,38 @@ int main(void) {
         }
         if (!running) break;
         core->setKeys(core, keys);
-        if (wait_flip() != 0) break;
-        core->runFrame(core);
-        if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
-        draw_frame(buffers[current].ptr, frame);
-        if (flip_buffer(buffers[current].id) != 0) break;
-        current ^= 1u;
-        ++frame;
-        if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
+        {
+            uint64_t frame_start = now_us();
+            uint64_t t0, t1;
+            if (perf_window_frames == 0) perf_window_start = frame_start;
+
+            t0 = now_us();
+            if (wait_flip() != 0) break;
+            t1 = now_us();
+            perf_add(&perf_wait, t1 - t0);
+
+            t0 = now_us();
+            core->runFrame(core);
+            t1 = now_us();
+            perf_add(&perf_core, t1 - t0);
+            if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\\n");
+
+            t0 = now_us();
+            draw_frame(buffers[current].ptr, frame);
+            t1 = now_us();
+            perf_add(&perf_draw, t1 - t0);
+
+            t0 = now_us();
+            if (flip_buffer(buffers[current].id) != 0) break;
+            t1 = now_us();
+            perf_add(&perf_flip, t1 - t0);
+
+            current ^= 1u;
+            ++frame;
+            ++perf_window_frames;
+            if (perf_window_frames >= 300u) perf_report();
+            if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
+        }
     }
     record("STAGE=LOOP_EXITED\n");
     cleanup();

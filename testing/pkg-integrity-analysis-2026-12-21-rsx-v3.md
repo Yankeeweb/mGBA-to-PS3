@@ -55,3 +55,18 @@ El código `tools/geohot/package_finalize.c` fija `data[4] = 0x80`, re-cifra la 
 - [package_finalize.c](https://github.com/ps3dev/PSL1GHT/blob/89e42a743c40e42d0aa236f50445901b38e8d52d/tools/geohot/package_finalize.c)
 
 El resultado SHA-1 FAIL de PkgLens queda como una discrepancia concreta: el finalizador escribe un digest, pero el verificador no lo acepta. No debemos atribuirlo todavía a un bug específico del finalizador ni asumir que PkgLens interpreta mal el paquete. Hay que comparar el PKG exacto con el log/herramienta y offsets que usa PkgLens antes de cambiar el pipeline.
+
+## Verificación independiente del artefacto CI
+
+Se descargó el artefacto CI `mgba-ps3-rsx-smoke` (ID 17441813628) y se inspeccionaron los dos PKG contenidos. El ZIP coincide con el SHA-256 publicado en STATUS: `646f1dceea4d46f51e0736502f35aef68b85f9784881683737905895ae97ab02`.
+
+| Archivo | Flag de cabecera | SHA-256 |
+|---|---:|---|
+| `mgba_ps3_rsx_smoke.pkg` | `0x00000001` (debug/base) | `5e81c146714536cc5a49dd50af5aaed621ba8b3ff109e3ec0f5988aa54344858` |
+| `mgba_ps3_rsx_smoke.gnpdrm.pkg` | `0x80000001` (Retail/finalizado) | `02bf9b270a8c10ac093b1b000aefad018e01f170c802aaa22414cb62de3d62c8` |
+
+El paquete de la captura dice Retail y por tanto corresponde al segundo archivo. Su hash SHA-256 coincide exactamente con el artefacto publicado.
+
+Además, se reprodujo el cálculo de SHA-1 que realiza el `package_finalize.c` de PSL1GHT: SHA-1 de los primeros `file_size - 0x20` bytes, comparado con los 20 bytes almacenados en `file[file_size - 0x20 : file_size - 0x0C]`. En el GNPDRM PKG el resultado calculado y el digest almacenado coinciden byte por byte: `25a6c0fe0b7a53af32db0495d462663bc58b1e09`.
+
+Por tanto, la marca **Header SHA-1 FAIL de PkgLens no coincide con la comprobación independiente del digest final que hace el finalizador PSL1GHT**. Queda pendiente determinar si PkgLens verifica otro campo/alcance de hash o si existe una incompatibilidad en su interpretación. No afirmar que PkgLens está equivocado sin revisar su implementación. CMAC y ECDSA siguen sin verificarse y el finalizador no los genera.

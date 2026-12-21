@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 **Actualizado:** 2026-12-21  
-**Fase actual:** core GBA ejecutado en PS3 real; V1 y V2 del diagnóstico RSX fallaron visualmente (pantalla negra). V3 está en desarrollo/CI, todavía no autorizado para instalar.
+**Fase actual:** core GBA ejecutado en PS3 real; RSX V1 y V2 fallaron visualmente (pantalla negra). V3 compiló y generó PKG correctamente; prueba física pendiente.
 
 ## Validación física del core init y primer fotograma
 
@@ -26,13 +26,22 @@ La prueba anterior confirmó creación, inicialización y liberación de mCore, 
 - Estos registros solo demuestran que el flujo llegó a las llamadas y escribió sus marcas. No prueban scanout HDMI visible.
 - No volver a instalar ni ejecutar V1 o V2.
 
-## RSX: V3 en desarrollo
+## RSX: V3 compilado; prueba física pendiente
 
 V3 agrega telemetría del dispositivo/salida de vídeo y del estado bruto devuelto por videoGetState; registra modo, resolución, scan mode, aspecto, refresh flags, tipo/estado de dispositivo y disponibilidad del modo. También adopta la convención de primer flip de PSL1GHT videoTest (buffer 1 primero, flush y espera del estado de flip) y corrige el terminador de línea del log de limpieza.
 
 Se detectó una ambigüedad en el SDK: video.h declara VIDEO_STATE_DISABLED=0 y VIDEO_STATE_ENABLED=1, pero el ejemplo upstream videoTest acepta state.state==0 tras comentar que está comprobando que la pantalla esté habilitada. V3 conserva la condición del ejemplo y registra el valor bruto; no se afirma que esta discrepancia sea la causa de la pantalla negra.
 
-El nuevo código está en tests/rsx-smoke/source/main.c y el título del paquete es V3. La compilación CI y la inspección del PKG deben pasar antes de entregarlo. No probar en la consola hasta recibir un enlace verificado al PKG nuevo.
+- Workflow CI: https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/50811966394 (run 50811966394; job build-rsx-smoke: success).
+- Artefacto: mgba-ps3-rsx-smoke, ID 17441813628, ZIP 327,554 bytes.
+- SHA-256 del ZIP: 646f1dceea4d46f51e0736502f35aef68b85f9784881683737905895ae97ab02.
+- Incluye mgba_ps3_rsx_smoke.gnpdrm.pkg y mgba_ps3_rsx_smoke.pkg (52,656 bytes cada uno), SELF (36,896 bytes) y ELF (690,880 bytes).
+- ELF verificado como ELF64 PowerPC64 big-endian, ABI V1. El log de empaquetado registra generación de SELF CEX y PKG sin errores.
+- SHA-256 GNPDRM PKG: 02bf9b270a8c10ac093b1b000aefad018e01f170c802aaa22414cb62de3d62c8.
+- SHA-256 PKG alternativo: 5e81c146714536cc5a49dd50af5aaed621ba8b3ff109e3ec0f5988aa54344858.
+- La inspección del artefacto confirma estructura de build/paquetizado y arquitectura; todavía no equivale a una validación de PkgLens ni a una prueba de instalación o salida HDMI en la consola.
+- V3 es un diagnóstico RSX independiente; no contiene todavía el emulador mGBA.
+- No integrar todavía mGBA con RSX: primero se necesita confirmar un patrón de color visible en hardware.
 
 ## Auditorías y documentos
 
@@ -64,7 +73,7 @@ El nuevo código está en tests/rsx-smoke/source/main.c y el título del paquete
 
 ## Próximos hitos
 
-1. **P3 — RSX diagnóstico:** patrón visible y salida limpia en PS3 física (pendiente).
+1. **P3 — RSX diagnóstico:** patrón visible y salida limpia en PS3 física (V3 compilado; validación física pendiente).
 2. **P3b — Blit mGBA:** subir framebuffer RGB565/16-bit y escalar 240×160 con nearest/fit.
 3. **P4 — Bucle sostenido:** ejecutar frames continuamente con sincronización y medir estabilidad.
 4. **P5 — Entrada:** leer DualShock 3/SIXAXIS mediante ioPad y mapear botones GBA.

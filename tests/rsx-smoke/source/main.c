@@ -26,7 +26,7 @@ static u32 *color_buffer[FRAME_BUFFER_COUNT];
 static u32 color_offset[FRAME_BUFFER_COUNT];
 static u32 display_width, display_height, color_pitch;
 static volatile int running = 1;
-static int flip_pending = 0;
+static int pad_initialized = 0;
 
 static void record(const char *s) {
     u64 written = 0, len = 0;
@@ -151,23 +151,25 @@ static int init_video(void) {
 
 static void cleanup(void) {
     u32 i;
-    if (context) {
-        (void)gcmSetWaitFlip(context);
-        rsxFinish(context, 1);
-        context = NULL;
-        record("STAGE=RSX_FINISH_OK\n");
-    }
     for (i = 0; i < FRAME_BUFFER_COUNT; ++i) {
         if (color_buffer[i]) {
             rsxFree(color_buffer[i]);
             color_buffer[i] = NULL;
         }
     }
+    if (context) {
+        rsxFinish(context, 1);
+        context = NULL;
+        record("STAGE=RSX_FINISH_OK\\n");
+    }
     if (host_addr) {
         free(host_addr);
         host_addr = NULL;
     }
-    ioPadEnd();
+    if (pad_initialized) {
+        ioPadEnd();
+        pad_initialized = 0;
+    }
     if (log_fd >= 0) {
         (void)sysFsClose(log_fd);
         log_fd = -1;
@@ -234,6 +236,7 @@ int main(void) {
     record("STAGE=DISPLAY_BUFFERS_OK\n");
 
     ioPadInit(7);
+    pad_initialized = 1;
     sysUtilRegisterCallback(0, sysutil_callback, NULL);
 
     /* PSL1GHT videoTest's flip helper treats return value zero as success. */

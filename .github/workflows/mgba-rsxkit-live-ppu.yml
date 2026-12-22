@@ -119,7 +119,7 @@ jobs:
           make -C tests/mgba-first-image 2>&1 | tee first-image-build.log
           test -s tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.elf
           file tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.elf
-          readelf -h tests/mgba-first-image/mgba_ps3_first_image.elf | tee first-image-elf-header.txt
+          readelf -h tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.elf | tee first-image-elf-header.txt
           grep -q "ELF64" first-image-elf-header.txt
           grep -q "PowerPC64" first-image-elf-header.txt
           make -C tests/mgba-first-image pkg 2>&1 | tee first-image-package.log
@@ -132,10 +132,10 @@ jobs:
           name: mgba-ps3-test-04-xrgb8888-isolation
           if-no-files-found: error
           path: |
-            mgba_ps3_first_image.elf
-            mgba_ps3_first_image.self
-            mgba_ps3_first_image.pkg
-            mgba_ps3_first_image.gnpdrm.pkg
+            mgba_ps3_04_rsxkit_xrgb8888_isolation.elf
+            mgba_ps3_04_rsxkit_xrgb8888_isolation.self
+            mgba_ps3_04_rsxkit_xrgb8888_isolation.pkg
+            mgba_ps3_04_rsxkit_xrgb8888_isolation.gnpdrm.pkg
             first-image-elf-header.txt
             mgba-core-build.log
             rsxkit-build.log

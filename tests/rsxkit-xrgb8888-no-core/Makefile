@@ -27,7 +27,7 @@ $(OBJ)/rsxkit_smoke_stubs.o: $(HERE)/rsxkit_smoke_stubs.c
 	@mkdir -p $(@D)
 	ppu-gcc $(CFLAGS) -I$(LIB)/src -c $< -o $@
 $(OUT)/$(PROGRAM).raw.elf: $(OBJ)/main.o $(OBJ)/rsxkit_smoke_stubs.o $(OUT)/rsxkit/librsxkit.a
-	ppu-gcc $(MACHDEP) -L$(PSL1GHT)/ppu/lib $(OBJ)/main.o $(OBJ)/rsxkit_smoke_stubs.o $(OUT)/rsxkit/librsxkit.a -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm -o $@
+	ppu-gcc $(MACHDEP) -L$(PSL1GHT)/ppu/lib $(OBJ)/main.o $(OBJ)/rsxkit_smoke_stubs.o $(OUT)/rsxkit/librsxkit.a -lrsx -lgcm_sys -lio -lsysutil -lsysfs -lsysmodule -lrt -llv2 -lm -o $@
 $(OUT)/$(PROGRAM).elf: $(OUT)/$(PROGRAM).raw.elf
 	ppu-strip $< -o $@
 	sprxlinker $@

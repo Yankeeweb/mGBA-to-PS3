@@ -3,6 +3,7 @@
 #include <audio/audio.h>
 #include <sys/event_queue.h>
 #include <sys/thread.h>
+#include <lv2/systime.h>
 #include <mgba/internal/gba/input.h>
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
@@ -32,6 +33,7 @@
 #define AUDIO_CORE_BUFFER 512
 #define AUDIO_QUEUE_FRAMES 16384
 #define AUDIO_SCRATCH_FRAMES 4096
+#define PERF_WINDOW_FRAMES 300u
 static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
 static struct mCore *core;
 static int rom_loaded;
@@ -76,6 +78,68 @@ static uint32_t audio_samples_queued;
 static uint32_t audio_events_received;
 static uint32_t audio_blocks_written;
 static uint32_t audio_late_blocks;
+static uint64_t perf_audio_fill_us;
+
+typedef struct {
+    uint64_t total_us;
+    uint64_t max_us;
+} perf_metric;
+static perf_metric perf_input, perf_wait_flip, perf_core, perf_draw, perf_flip_submit, perf_frame;
+static uint64_t perf_window_start;
+static uint32_t perf_window_frames;
+
+static uint64_t perf_now_us(void) {
+    return (uint64_t)sysGetSystemTime();
+}
+
+static void perf_add(perf_metric *metric, uint64_t elapsed) {
+    metric->total_us += elapsed;
+    if (elapsed > metric->max_us) metric->max_us = elapsed;
+}
+
+static void log_u64(const char *key, uint64_t value) {
+    char line[112];
+    (void)snprintf(line, sizeof(line), "%s=%llu\\n", key,
+                   (unsigned long long)value);
+    record(line);
+}
+
+static void perf_log_metric(const char *name, const perf_metric *metric,
+                            uint32_t count) {
+    char key[80];
+    if (!count) return;
+    (void)snprintf(key, sizeof(key), "PERF_%s_AVG_US", name);
+    log_u64(key, metric->total_us / count);
+    (void)snprintf(key, sizeof(key), "PERF_%s_MAX_US", name);
+    log_u64(key, metric->max_us);
+}
+
+static void perf_log_window(void) {
+    uint64_t now = perf_now_us();
+    uint64_t elapsed = now - perf_window_start;
+    if (!perf_window_frames || !elapsed) return;
+    log_u64("PERF_WINDOW_FRAMES", perf_window_frames);
+    log_u64("PERF_WINDOW_ELAPSED_US", elapsed);
+    log_u64("PERF_EFFECTIVE_FPS_X1000",
+            ((uint64_t)perf_window_frames * 1000000000ull) / elapsed);
+    perf_log_metric("INPUT", &perf_input, perf_window_frames);
+    perf_log_metric("WAIT_FLIP", &perf_wait_flip, perf_window_frames);
+    perf_log_metric("CORE", &perf_core, perf_window_frames);
+    perf_log_metric("DRAW", &perf_draw, perf_window_frames);
+    perf_log_metric("FLIP_SUBMIT", &perf_flip_submit, perf_window_frames);
+    perf_log_metric("FRAME_TOTAL", &perf_frame, perf_window_frames);
+    log_u64("PERF_AUDIO_FILL_US_TOTAL", perf_audio_fill_us);
+    record("PERF_WINDOW_END\\n");
+    memset(&perf_input, 0, sizeof(perf_input));
+    memset(&perf_wait_flip, 0, sizeof(perf_wait_flip));
+    memset(&perf_core, 0, sizeof(perf_core));
+    memset(&perf_draw, 0, sizeof(perf_draw));
+    memset(&perf_flip_submit, 0, sizeof(perf_flip_submit));
+    memset(&perf_frame, 0, sizeof(perf_frame));
+    perf_audio_fill_us = 0;
+    perf_window_frames = 0;
+    perf_window_start = now;
+}
 
 static uint32_t frames_presented;
 static struct {
@@ -218,10 +282,14 @@ static void audio_worker(void *arg) {
             ++audio_late_blocks;
             next_write = absolute_read + 1u;
         }
-        while (next_write <= absolute_read + 4u && audio_worker_running) {
-            audio_fill_block((u32)(next_write % count));
-            ++next_write;
-            ++audio_blocks_written;
+        {
+            uint64_t fill_start = perf_now_us();
+            while (next_write <= absolute_read + 4u && audio_worker_running) {
+                audio_fill_block((u32)(next_write % count));
+                ++next_write;
+                ++audio_blocks_written;
+            }
+            perf_audio_fill_us += perf_now_us() - fill_start;
         }
     }
     sysThreadExit(0);
@@ -547,6 +615,7 @@ int main(void) {
     padInfo padinfo;
     padData paddata;
     uint32_t i, current = 0, frame = 0, keys;
+    uint64_t frame_start, phase_start;
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
     if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
@@ -593,7 +662,9 @@ int main(void) {
 
     running = 1;
     record("STAGE=CONTINUOUS_LOOP_STARTED\n");
+    perf_window_start = perf_now_us();
     while (running) {
+        frame_start = perf_now_us();
         keys = 0;
         sysUtilCheckCallback();
         if (ioPadGetInfo(&padinfo) == 0) {
@@ -618,15 +689,27 @@ int main(void) {
             }
         }
         if (!running) break;
+        perf_add(&perf_input, perf_now_us() - frame_start);
         core->setKeys(core, keys);
+        phase_start = perf_now_us();
         if (wait_flip() != 0) break;
+        perf_add(&perf_wait_flip, perf_now_us() - phase_start);
+        phase_start = perf_now_us();
         core->runFrame(core);
+        perf_add(&perf_core, perf_now_us() - phase_start);
         if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
+        phase_start = perf_now_us();
         draw_frame(buffers[current].ptr, frame);
+        perf_add(&perf_draw, perf_now_us() - phase_start);
+        phase_start = perf_now_us();
         if (flip_buffer(buffers[current].id) != 0) break;
+        perf_add(&perf_flip_submit, perf_now_us() - phase_start);
+        perf_add(&perf_frame, perf_now_us() - frame_start);
+        ++perf_window_frames;
         current ^= 1u;
         ++frame;
         if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
+        if (perf_window_frames >= PERF_WINDOW_FRAMES) perf_log_window();
     }
     record("STAGE=LOOP_EXITED\n");
     cleanup();

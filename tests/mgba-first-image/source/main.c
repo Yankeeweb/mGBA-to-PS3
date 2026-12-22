@@ -360,13 +360,13 @@ int main(void) {
         if (frames_executed < 120) {
             if (frames_executed == 0) {
                 fill_xrgb8888_diagnostic();
-                record("STAGE=XRGB8888_DIRECT_PATTERN_READY\\n");
+                record("STAGE=XRGB8888_DIRECT_PATTERN_READY\n");
             }
         } else {
             core->setKeys(core, keys);
             core->runFrame(core);
             if (frames_executed == 120)
-                record("STAGE=FIRST_GAME_FRAME_RETURNED\\n");
+                record("STAGE=FIRST_GAME_FRAME_RETURNED\n");
             convert_framebuffer_for_rsx();
         }
 

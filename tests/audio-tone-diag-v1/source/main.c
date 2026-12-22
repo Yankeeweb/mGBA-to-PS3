@@ -2,7 +2,7 @@
 #include <sys/event_queue.h>
 #include <sys/thread.h>
 #include <sys/systime.h>
-#include <sys/fs.h>
+#include <lv2/sysfs.h>
 #include <malloc.h>
 #include <math.h>
 #include <stdint.h>

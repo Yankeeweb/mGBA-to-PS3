@@ -12,6 +12,10 @@ This is an isolated audio-enabled frontend build based on the preserved first-im
 - The frontend polls the audio port read index and fills only blocks that are not currently being consumed.
 - The audio port is stopped and closed during normal cleanup.
 
+## Build and package
+
+The dedicated workflow is `.github/workflows/mgba-audio-ppu.yml`; it builds a separately named PKG (`MGBA00008`) so the stable first-image package remains untouched.
+
 ## Hardware test
 
 1. Install the generated PKG on a PS3HEN console.

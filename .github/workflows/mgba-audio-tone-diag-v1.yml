@@ -1,0 +1,64 @@
+name: mGBA PS3 audio tone diagnostic V1
+on:
+  workflow_dispatch:
+  push:
+    branches: [ experiment/audio-tone-eventqueue-diagnostic-v1 ]
+    paths:
+      - ".github/workflows/mgba-audio-tone-diag-v1.yml"
+      - "tests/audio-tone-diag-v1/**"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev
+      - name: Download pinned PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Build audio tone test
+        run: |
+          set -euxo pipefail
+          make -C tests/audio-tone-diag-v1
+          test -s tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.elf
+          file tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.elf
+          readelf -h tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.elf | tee audio-tone-elf-header.txt
+          grep -q "ELF64" audio-tone-elf-header.txt
+          grep -q "PowerPC64" audio-tone-elf-header.txt
+      - name: Package diagnostic
+        run: |
+          set -euxo pipefail
+          make -C tests/audio-tone-diag-v1 pkg
+          cp tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.elf .
+          cp tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.self .
+          cp tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.pkg .
+          cp tests/audio-tone-diag-v1/mgba_ps3_audio_tone_diag_v1.gnpdrm.pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-audio-tone-diagnostic-v1
+          if-no-files-found: error
+          path: |
+            mgba_ps3_audio_tone_diag_v1.elf
+            mgba_ps3_audio_tone_diag_v1.self
+            mgba_ps3_audio_tone_diag_v1.pkg
+            mgba_ps3_audio_tone_diag_v1.gnpdrm.pkg
+            audio-tone-elf-header.txt

@@ -43,6 +43,12 @@ static void log_number(const char *key, uint32_t value) {
     record(line);
 }
 
+static void log_signed(const char *key, int32_t value) {
+    char line[96];
+    (void)snprintf(line, sizeof(line), "%s=%d\n", key, value);
+    record(line);
+}
+
 static void sysutil_callback(u64 status, u64 param, void *userdata) {
     (void)param;
     (void)userdata;
@@ -61,17 +67,30 @@ static void make_video_config(rsxkit_config *cfg, int32_t modes[4]) {
         VIDEO_RESOLUTION_480, VIDEO_RESOLUTION_576
     };
     videoState state;
+    videoResolution active_resolution;
+    int state_result;
+    int resolution_result = -99;
     uint32_t n = 0;
 
     memset(cfg, 0, sizeof(*cfg));
     cfg->cmd_size = 0x80000;
     cfg->host_size = 16u * 1024u * 1024u;
 
-    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0) {
+    state_result = videoGetState(VIDEO_PRIMARY, 0, &state);
+    log_signed("VIDEO_GET_STATE_RESULT", state_result);
+    if (state_result == 0) {
         log_number("VIDEO_STATE_RAW", state.state);
+        log_number("VIDEO_RESOLUTION_ID_RAW", state.displayMode.resolution);
+        log_number("VIDEO_ASPECT_RAW", state.displayMode.aspect);
+        resolution_result = videoGetResolution(state.displayMode.resolution, &active_resolution);
+        log_signed("VIDEO_GET_RESOLUTION_RESULT", resolution_result);
+        if (resolution_result == 0) {
+            log_number("VIDEO_ACTIVE_WIDTH", active_resolution.width);
+            log_number("VIDEO_ACTIVE_HEIGHT", active_resolution.height);
+        }
     }
     /* The validated PSL1GHT videoTest path on this PS3 reports active as raw 0. */
-    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0 && state.state == 0) {
+    if (state_result == 0 && state.state == 0 && resolution_result == 0) {
         int32_t active = state.displayMode.resolution;
         if (active == VIDEO_RESOLUTION_720 || active == VIDEO_RESOLUTION_1080 ||
             active == VIDEO_RESOLUTION_480 || active == VIDEO_RESOLUTION_576) {

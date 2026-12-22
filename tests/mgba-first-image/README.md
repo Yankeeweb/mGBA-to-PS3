@@ -1,8 +1,17 @@
-# Controller input and continuous loop (experimental)
+# mGBA + RSXKit live integration (build candidate)
 
-Based on the hardware-tested first-image integration. This branch adds the first PS3 controller mapping and removes the 600-frame automatic exit.
+This branch joins the already validated mGBA GBA core path with the standalone RSXKit RGB565 presentation path.
 
-## Current controller mapping
+## What this candidate does
+
+- Initializes the pinned mGBA GBA core and loads `/dev_hdd0/ROMS/mgba_test.gba`.
+- Runs the emulated GBA frame loop continuously.
+- Sends mGBA's native 240×160 RGB565 framebuffer directly to `rsxkit_fb_upload`; no CPU RGB565-to-XRGB8888 expansion is performed in the frontend.
+- Presents with RSXKit using nearest-neighbour integer scaling and a 3:2 GBA display aspect.
+- Retains the existing DualShock 3 mapping and Start+Select exit chord.
+- Services the PS3 system utility callback and returns through the normal application shutdown path.
+
+## Existing controller mapping (retained)
 
 | PS3 controller | GBA |
 |---|---|
@@ -15,20 +24,45 @@ Based on the hardware-tested first-image integration. This branch adds the first
 | R1 | R |
 | Start + Select together | Exit emulator |
 
-The mGBA core receives the active key mask through `core->setKeys(core, keys)` before each `runFrame`. The mapping uses mGBA's GBA key enum and PSL1GHT's `padData` button fields.
+The mapping is passed to mGBA through `core->setKeys(core, keys)`. It was already present in the prior controller-input branch; this integration reuses it rather than adding a second input implementation.
 
-## Runtime changes
+## Video-mode preservation
 
-- Continuous loop; no automatic 600-frame timeout.
-- VSync remains enabled.
-- Sysutil exit callback remains enabled.
-- Start + Select is the exit chord. The GBA Start and Select inputs are suppressed while both buttons are held together.
-- Frame progress is logged every 600 emulated frames.
+The build pins RSXKit v0.1.0 and applies `patches/rsxkit-preserve-video.py`. That patch initializes RSXKit from the currently active PS3 video mode and avoids calling `videoConfigure` during initialization. This is the behavior exercised by the standalone RGB565 test that the user confirmed:
+- the pattern appeared,
+- the XMB resolution did not change,
+- the application returned normally to the XMB.
 
-## Important limitations
+## Build and hardware status
 
-This is a build candidate, not yet hardware-validated. The previous branch `integration/mgba-rsx-first-image` remains the known-good version that the user confirmed displays the animated Final Fantasy Tactics language-selection cursor.
+The integration workflow is `.github/workflows/mgba-rsxkit-live-ppu.yml`.
 
-No audio, save persistence, configurable controls, analog-stick mapping, or frame-rate measurement is implemented. Build success does not prove the new input mapping or long-running behavior works on the PS3.
+A successful CI build will prove compilation, linking, and packaging only. The integrated PKG still requires a separate PS3 HEN test. In particular, the following are not yet claimed as hardware-validated by this branch:
+- visible mGBA game image through RSXKit,
+- sustained frame pacing,
+- controller behavior in the integrated build,
+- clean exit after a sustained gameplay session.
 
-Log: `/dev_hdd0/tmp/mgba_ps3_first_image.txt`.
+## Test setup
+
+Place an uncompressed GBA ROM at:
+
+`/dev_hdd0/ROMS/mgba_test.gba`
+
+Log:
+
+`/dev_hdd0/tmp/mgba_ps3_first_image.txt`
+
+Important log stages:
+- `STAGE=RSXKIT_INIT_OK`
+- `STAGE=RSXKIT_FB_CREATE_OK`
+- `STAGE=CORE_INIT_OK`
+- `STAGE=ROM_LOAD_OK`
+- `STAGE=PAD_INIT_OK`
+- `STAGE=FIRST_FRAME_RETURNED`
+- `STAGE=RGB565_UPLOAD_OK`
+- `STAGE=FIRST_FRAME_PRESENTED`
+- `STAGE=LOOP_EXITED`
+- `STAGE=RSXKIT_SHUTDOWN_OK`
+
+No audio or persistent save support is added in this step.

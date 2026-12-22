@@ -6,14 +6,14 @@ include $(PSL1GHT)/ppu_rules
 TARGET := mgba_ps3_first_image
 BUILD := build
 SOURCES := source
-INCLUDES := ../../mgba/include ../../mgba-build/include ../../mgba/src
-TITLE := mGBA PS3 first image test
+INCLUDES := ../../mgba/include ../../mgba-build/include ../../mgba/src ../../rsxkit/include ../../rsxkit/src
+TITLE := mGBA PS3 RSXKit live test
 APPID := MGBA00007
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE) -U__STRICT_ANSI__ -DPATH_MAX=4096 -DBUILD_STATIC -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD -DHAVE_LOCALTIME_R -DHAVE_REALPATH -DHAVE_SETLOCALE -DHAVE_STRDUP -DHAVE_STRLCPY -DHAVE_STRNDUP -DHAVE_VASPRINTF -DM_CORE_GBA -DCOLOR_16_BIT -DCOLOR_5_6_5
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--gc-sections
-LIBS := ../../../mgba-build/libmgba.a -lrsx -lgcm_sys -lio -lsysutil -lrt -lsysfs -lsysmodule -llv2 -lm
+LIBS := ../../../mgba-build/libmgba.a ../../../rsxkit-build/librsxkit.a -lrsx -lgcm_sys -lio -lsysutil -lrt -lsysfs -lsysmodule -llv2 -lm
 LIBDIRS :=
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)

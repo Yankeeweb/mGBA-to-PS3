@@ -1,18 +1,44 @@
-# mGBA + RSXKit live integration — Final Fantasy Tactics Advance test ROM
+# mGBA PS3 — Test 04: RSXKit XRGB8888 isolation
 
-This branch joins the already validated mGBA GBA core path with the standalone RSXKit RGB565 presentation path. The user's actual hardware test ROM is **Final Fantasy Tactics Advance (FFTA)**. The path below is only its configured filename; it does not imply that the ROM is Pokémon or another title.
+This is a diagnostic build, not a claim that the video path is fixed.
 
-## What this candidate does
+## Exact change from test 03
 
-- Initializes the pinned mGBA GBA core and loads `/dev_hdd0/ROMS/mgba_test.gba` (the file contains the user's FFTA ROM).
-- Runs the emulated GBA frame loop continuously.
-- Sends mGBA's native 240×160 RGB565 framebuffer directly to `rsxkit_fb_upload`; no CPU RGB565-to-XRGB8888 expansion is performed in the frontend.
-- Applies a local RSXKit patch that gives the uploaded texture a row pitch aligned to its actual format (RGB565: 512 bytes for 240 pixels), while reserving enough memory for the library's maximum 32-bit format.
-- Presents with RSXKit using nearest-neighbour integer scaling and a 3:2 GBA display aspect.
-- Retains the existing DualShock 3 mapping and Start+Select exit chord.
-- Services the PS3 system utility callback and returns through the normal application shutdown path.
+- Removes the incorrect red/blue channel-swap conversion used by the previous RGB565 experiment.
+- Expands each mGBA-native RGB565 pixel on the CPU into a 32-bit `0x00RRGGBB` value.
+- Uploads that buffer with `RSXKIT_XRGB8888`, whose documented PS3 byte layout is X, R, G, B.
+- Keeps RSXKit's texture upload, blit, scaling, nearest filtering, active video mode, and frame loop otherwise unchanged.
+- Does not call `videoConfigure` or request a new output resolution.
 
-## Existing controller mapping (retained)
+## Test identity
+
+- Branch: `experiment/rsxkit-xrgb8888-isolation`
+- PKG: `mgba_ps3_04_rsxkit_xrgb8888_isolation.gnpdrm.pkg`
+- Content ID: `UP0001-MGBA00008_00-0000000000000000`
+- Log: `/dev_hdd0/tmp/mgba_ps3_04_xrgb8888_isolation.txt`
+- ROM: `/dev_hdd0/ROMS/mgba_test.gba` (the existing FFTA test ROM)
+
+## Diagnostic sequence
+
+The app first presents the same eight-bar RGB diagnostic pattern for 120 display frames, then starts FFTA. The relevant log stages are:
+
+- `STAGE=XRGB8888_UPLOAD_OK`
+- `STAGE=XRGB8888_DIAGNOSTIC_PATTERN_PRESENTED`
+- `STAGE=DIAGNOSTIC_PATTERN_COMPLETE`
+- `STAGE=FIRST_GAME_FRAME_RETURNED`
+- `STAGE=XRGB8888_UPLOAD_FAILED` (only on upload error)
+- `STAGE=LOOP_EXITED`
+- `STAGE=RSXKIT_SHUTDOWN_OK`
+
+## How to interpret the hardware result
+
+- Correct bars and correct FFTA image: the RGB565 texture path/remap was the failing component; next compare performance and audio separately.
+- Incorrect bars: the failure is below mGBA's game renderer, in the upload/texture/blit/presentation path or its state.
+- Correct bars but corrupted FFTA: inspect the core framebuffer stride/content and the transition from diagnostic buffer to live core output.
+
+CI success proves build and packaging only. It does not prove correct output on the PS3.
+
+## Controls retained
 
 | PS3 controller | GBA |
 |---|---|
@@ -25,45 +51,4 @@ This branch joins the already validated mGBA GBA core path with the standalone R
 | R1 | R |
 | Start + Select together | Exit emulator |
 
-The mapping is passed to mGBA through `core->setKeys(core, keys)`. It was already present in the prior controller-input branch; this integration reuses it rather than adding a second input implementation.
-
-## Video-mode preservation
-
-The build pins RSXKit v0.1.0 and applies `patches/rsxkit-preserve-video.py`. That patch initializes RSXKit from the currently active PS3 video mode and avoids calling `videoConfigure` during initialization. This is the behavior exercised by the standalone RGB565 test that the user confirmed:
-- the pattern appeared,
-- the XMB resolution did not change,
-- the application returned normally to the XMB.
-
-## Build and hardware status
-
-The integration workflow is `.github/workflows/mgba-rsxkit-live-ppu.yml`.
-
-A successful CI build will prove compilation, linking, and packaging only. The integrated PKG still requires a separate PS3 HEN test. In particular, the following are not yet claimed as hardware-validated by this branch:
-- visible mGBA game image through RSXKit,
-- sustained frame pacing,
-- controller behavior in the integrated build,
-- clean exit after a sustained gameplay session.
-
-## Test setup
-
-Place an uncompressed GBA ROM at:
-
-`/dev_hdd0/ROMS/mgba_test.gba`
-
-Log:
-
-`/dev_hdd0/tmp/mgba_ps3_first_image.txt`
-
-Important log stages:
-- `STAGE=RSXKIT_INIT_OK`
-- `STAGE=RSXKIT_FB_CREATE_OK`
-- `STAGE=CORE_INIT_OK`
-- `STAGE=ROM_LOAD_OK`
-- `STAGE=PAD_INIT_OK`
-- `STAGE=FIRST_GAME_FRAME_RETURNED`
-- `STAGE=RGB565_UPLOAD_OK`
-- `STAGE=RGB565_DIAGNOSTIC_PATTERN_PRESENTED`
-- `STAGE=LOOP_EXITED`
-- `STAGE=RSXKIT_SHUTDOWN_OK`
-
-No audio or persistent save support is added in this step.
+No audio or persistent save support is added in this test.

@@ -7,6 +7,7 @@ This branch joins the already validated mGBA GBA core path with the standalone R
 - Initializes the pinned mGBA GBA core and loads `/dev_hdd0/ROMS/mgba_test.gba`.
 - Runs the emulated GBA frame loop continuously.
 - Sends mGBA's native 240×160 RGB565 framebuffer directly to `rsxkit_fb_upload`; no CPU RGB565-to-XRGB8888 expansion is performed in the frontend.
+- Applies a local RSXKit patch that gives the uploaded texture a row pitch aligned to its actual format (RGB565: 512 bytes for 240 pixels), while reserving enough memory for the library's maximum 32-bit format.
 - Presents with RSXKit using nearest-neighbour integer scaling and a 3:2 GBA display aspect.
 - Retains the existing DualShock 3 mapping and Start+Select exit chord.
 - Services the PS3 system utility callback and returns through the normal application shutdown path.

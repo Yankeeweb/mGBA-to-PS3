@@ -1,48 +1,34 @@
 #include <mgba/core/core.h>
 #include <mgba/internal/gba/input.h>
 #include <mgba-util/vfs.h>
+#include <rsxkit/rsxkit.h>
 #include <fcntl.h>
 #include <lv2/sysfs.h>
 #include <sysmodule/sysmodule.h>
 #include <sysutil/video.h>
 #include <sysutil/sysutil.h>
 #include <io/pad.h>
-#include <rsx/rsx.h>
-#include <malloc.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_first_image.txt"
-#define HOST_SIZE (16 * 1024 * 1024)
-#define COMMAND_SIZE 0x80000
-#define BUFFER_COUNT 2
-#define LABEL_INDEX 255
-#define WAIT_TIMEOUT_US 5000000
 #define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"
 #define GBA_WIDTH 240
 #define GBA_HEIGHT 160
+#define FRAME_LOG_INTERVAL 600u
+
+_Static_assert(sizeof(mColor) == 2, "mGBA must use 16-bit RGB565 pixels");
+
 static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
 static struct mCore *core;
-static int rom_loaded;
-
+static rsxkit_fb *display_fb;
 static s32 log_fd = -1;
-static gcmContextData *context;
-static void *host_addr;
-static uint32_t *depth_buffer;
-static uint32_t depth_offset;
-static uint32_t depth_pitch;
-static uint32_t width, height;
 static volatile int running = 1;
+static int rom_loaded;
 static int pad_initialized;
-static uint32_t frames_presented;
-static struct {
-    uint32_t *ptr;
-    uint32_t offset;
-    uint32_t id;
-} buffers[BUFFER_COUNT];
+static uint64_t frames_executed;
 
 static void record(const char *s) {
     u64 written = 0, len = 0;
@@ -60,195 +46,156 @@ static void log_number(const char *key, uint32_t value) {
 static void sysutil_callback(u64 status, u64 param, void *userdata) {
     (void)param;
     (void)userdata;
-    if (status == SYSUTIL_EXIT_GAME) running = 0;
+    if (status == SYSUTIL_EXIT_GAME)
+        running = 0;
 }
 
-static int wait_rsx_idle(void) {
-    const uint32_t first = 1, finish = 2;
-    uint32_t elapsed = 0;
-    rsxSetWriteBackendLabel(context, LABEL_INDEX, first);
-    rsxSetWaitLabel(context, LABEL_INDEX, first);
-    rsxSetWriteBackendLabel(context, LABEL_INDEX, finish);
-    rsxFlushBuffer(context);
-    while (*(volatile uint32_t *)gcmGetLabelAddress(LABEL_INDEX) != finish) {
-        if (elapsed >= WAIT_TIMEOUT_US) {
-            record("STAGE=RSX_IDLE_TIMEOUT\n");
-            return 1;
-        }
-        usleep(30);
-        elapsed += 30;
-    }
-    record("STAGE=RSX_IDLE_OK\n");
-    return 0;
-}
-
-/* RGB565 mGBA pixels -> XRGB8888, nearest-neighbour integer scale.
- * Build one expanded source row and copy it to the scaled destination rows.
- * The letterbox is cleared once when each display buffer is allocated.
+/*
+ * Keep the active XMB mode at the head of the preference list. The pinned
+ * RSXKit patch used by this build preserves the exact active mode and does
+ * not call videoConfigure during initialization.
  */
-static void draw_frame(uint32_t *ptr, uint32_t frame) {
-    static uint32_t scaled_row[GBA_WIDTH * 16];
-    uint32_t x, y, repeat, scale = width / GBA_WIDTH;
-    uint32_t sy = height / GBA_HEIGHT, ox, oy, out_width;
-    (void)frame;
-    if (sy < scale) scale = sy;
-    if (!scale || scale > 16) return;
-    out_width = GBA_WIDTH * scale;
-    ox = (width - out_width) / 2;
-    oy = (height - GBA_HEIGHT * scale) / 2;
+static void make_video_config(rsxkit_config *cfg, int32_t modes[4]) {
+    static const int32_t fallback[] = {
+        VIDEO_RESOLUTION_720, VIDEO_RESOLUTION_1080,
+        VIDEO_RESOLUTION_480, VIDEO_RESOLUTION_576
+    };
+    videoState state;
+    uint32_t n = 0;
 
-    for (y = 0; y < GBA_HEIGHT; ++y) {
-        for (x = 0; x < GBA_WIDTH; ++x) {
-            uint32_t v = framebuffer[y * GBA_WIDTH + x];
-            uint32_t r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
-            uint32_t c = (((r << 3) | (r >> 2)) << 16) |
-                         (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
-            uint32_t k;
-            for (k = 0; k < scale; ++k) scaled_row[x * scale + k] = c;
-        }
-        for (repeat = 0; repeat < scale; ++repeat) {
-            uint8_t *dst = (uint8_t *)ptr + (oy + y * scale + repeat) * depth_pitch + ox * sizeof(uint32_t);
-            memcpy(dst, scaled_row, out_width * sizeof(uint32_t));
+    memset(cfg, 0, sizeof(*cfg));
+    cfg->cmd_size = 0x80000;
+    cfg->host_size = 16u * 1024u * 1024u;
+
+    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0 &&
+        state.state == VIDEO_STATE_ENABLED) {
+        int32_t active = state.displayMode.resolution;
+        if (active == VIDEO_RESOLUTION_720 || active == VIDEO_RESOLUTION_1080 ||
+            active == VIDEO_RESOLUTION_480 || active == VIDEO_RESOLUTION_576) {
+            modes[n++] = active;
+            log_number("VIDEO_XMB_MODE", (uint32_t)active);
         }
     }
+
+    for (uint32_t i = 0; i < sizeof(fallback) / sizeof(fallback[0]); ++i) {
+        uint32_t j;
+        for (j = 0; j < n; ++j)
+            if (modes[j] == fallback[i])
+                break;
+        if (j == n)
+            modes[n++] = fallback[i];
+    }
+    cfg->modes = modes;
+    cfg->num_modes = n;
 }
 
 static int init_core(void) {
     struct VFile *rom;
-    unsigned w = 0, h = 0;
+    unsigned width = 0, height = 0;
+
     core = mCoreCreate(mPLATFORM_GBA);
-    if (!core) { record("STAGE=CORE_CREATE_FAILED\n"); return 1; }
+    if (!core) {
+        record("STAGE=CORE_CREATE_FAILED\n");
+        return 1;
+    }
     mCoreInitConfig(core, "ps3");
-    if (!core->init(core)) { record("STAGE=CORE_INIT_FAILED\n"); core = NULL; return 1; }
+    if (!core->init(core)) {
+        record("STAGE=CORE_INIT_FAILED\n");
+        return 2;
+    }
     record("STAGE=CORE_INIT_OK\n");
+
     rom = VFileOpenFD(ROM_PATH, O_RDONLY);
-    if (!rom) { record("STAGE=ROM_OPEN_FAILED\n"); return 1; }
-    if (!core->isROM(rom)) { record("STAGE=ROM_INVALID\n"); rom->close(rom); return 1; }
-    if (!core->loadROM(core, rom)) { record("STAGE=ROM_LOAD_FAILED\n"); rom->close(rom); return 1; }
+    if (!rom) {
+        record("STAGE=ROM_OPEN_FAILED\n");
+        return 3;
+    }
+    if (!core->isROM(rom)) {
+        record("STAGE=ROM_INVALID\n");
+        rom->close(rom);
+        return 4;
+    }
+    if (!core->loadROM(core, rom)) {
+        record("STAGE=ROM_LOAD_FAILED\n");
+        rom->close(rom);
+        return 5;
+    }
     rom_loaded = 1;
     record("STAGE=ROM_LOAD_OK\n");
-    core->baseVideoSize(core, &w, &h);
-    if (w != GBA_WIDTH || h != GBA_HEIGHT) { record("STAGE=VIDEO_SIZE_UNEXPECTED\n"); return 1; }
+
+    core->baseVideoSize(core, &width, &height);
+    if (width != GBA_WIDTH || height != GBA_HEIGHT) {
+        record("STAGE=VIDEO_SIZE_UNEXPECTED\n");
+        return 6;
+    }
     core->setVideoBuffer(core, framebuffer, GBA_WIDTH);
     core->reset(core);
     record("STAGE=CORE_RESET_OK\n");
     return 0;
 }
 
-static int init_video(void) {
-    videoState state;
-    videoResolution res;
-    videoConfiguration config;
-    if (videoGetState(VIDEO_PRIMARY, 0, &state) != 0) {
-        record("STAGE=VIDEO_STATE_FAILED\n");
-        return 1;
-    }
-    if (state.state != 0) {
-        record("STAGE=VIDEO_STATE_REJECTED_BY_UPSTREAM_CHECK\n");
-        return 2;
-    }
-    if (videoGetResolution(state.displayMode.resolution, &res) != 0) {
-        record("STAGE=VIDEO_RESOLUTION_FAILED\n");
-        return 3;
-    }
-    memset(&config, 0, sizeof(config));
-    config.resolution = state.displayMode.resolution;
-    config.format = VIDEO_BUFFER_FORMAT_XRGB;
-    config.pitch = (uint32_t)res.width * sizeof(uint32_t);
-    config.aspect = state.displayMode.aspect;
-    if (wait_rsx_idle() != 0) return 4;
-    if (videoConfigure(VIDEO_PRIMARY, &config, NULL, 0) != 0) {
-        record("STAGE=VIDEO_CONFIGURE_FAILED\n");
-        return 5;
-    }
-    if (videoGetState(VIDEO_PRIMARY, 0, &state) != 0) {
-        record("STAGE=VIDEO_STATE_READBACK_FAILED\n");
-        return 6;
-    }
-    width = res.width;
-    height = res.height;
-    depth_pitch = config.pitch;
-    log_number("VIDEO_WIDTH", width);
-    log_number("VIDEO_HEIGHT", height);
-    log_number("VIDEO_PITCH", depth_pitch);
-    record("STAGE=VIDEO_CONFIGURED\n");
-    return 0;
-}
+/* Existing DualShock mapping is retained; this is not a new input layer. */
+static uint32_t poll_gba_keys(void) {
+    padInfo info;
+    padData data;
+    uint32_t keys = 0;
 
-static int make_buffer(uint32_t id) {
-    uint32_t bytes = height * depth_pitch;
-    buffers[id].ptr = (uint32_t *)rsxMemalign(64, bytes);
-    if (!buffers[id].ptr) return 1;
-    if (rsxAddressToOffset(buffers[id].ptr, &buffers[id].offset) != 0) return 2;
-    if (gcmSetDisplayBuffer(id, buffers[id].offset, depth_pitch, width, height) != 0) return 3;
-    buffers[id].id = id;
-    /* Clear the letterbox once; subsequent frames update only the scaled GBA image. */
-    memset(buffers[id].ptr, 0, bytes);
-    draw_frame(buffers[id].ptr, 0);
-    return 0;
-}
+    if (ioPadGetInfo(&info) != 0)
+        return 0;
 
-static int flip_buffer(uint32_t id) {
-    if (gcmSetFlip(context, id) != 0) {
-        record("STAGE=FLIP_SUBMIT_FAILED\n");
-        return 1;
-    }
-    rsxFlushBuffer(context);
-    gcmSetWaitFlip(context);
-    ++frames_presented;
-    return 0;
-}
+    for (uint32_t i = 0; i < MAX_PADS; ++i) {
+        if (!info.status[i])
+            continue;
+        if (ioPadGetData(i, &data) != 0)
+            break;
 
-static int wait_flip(void) {
-    uint32_t elapsed = 0;
-    while (gcmGetFlipStatus() != 0) {
-        if (elapsed >= WAIT_TIMEOUT_US) {
-            record("STAGE=FLIP_WAIT_TIMEOUT\n");
-            return 1;
+        /* Start + Select remains the emulator exit shortcut. */
+        if (data.BTN_START && data.BTN_SELECT) {
+            running = 0;
+            return 0;
         }
-        usleep(200);
-        elapsed += 200;
+
+        if (data.BTN_CROSS)  keys |= 1u << GBA_KEY_A;
+        if (data.BTN_CIRCLE) keys |= 1u << GBA_KEY_B;
+        if (data.BTN_SELECT) keys |= 1u << GBA_KEY_SELECT;
+        if (data.BTN_START)  keys |= 1u << GBA_KEY_START;
+        if (data.BTN_RIGHT)  keys |= 1u << GBA_KEY_RIGHT;
+        if (data.BTN_LEFT)   keys |= 1u << GBA_KEY_LEFT;
+        if (data.BTN_UP)     keys |= 1u << GBA_KEY_UP;
+        if (data.BTN_DOWN)   keys |= 1u << GBA_KEY_DOWN;
+        if (data.BTN_R1)     keys |= 1u << GBA_KEY_R;
+        if (data.BTN_L1)     keys |= 1u << GBA_KEY_L;
+        break;
     }
-    gcmResetFlipStatus();
-    return 0;
+    return keys;
 }
 
 static void cleanup(void) {
-    uint32_t i;
     if (core) {
-        if (rom_loaded) core->unloadROM(core);
+        if (rom_loaded)
+            core->unloadROM(core);
         core->deinit(core);
         core = NULL;
+        rom_loaded = 0;
         record("STAGE=CORE_DEINIT_OK\n");
     }
-    if (context) {
-        (void)wait_flip();
+
+    if (display_fb) {
+        rsxkit_fb_destroy(display_fb);
+        display_fb = NULL;
+        record("STAGE=RSXKIT_FB_DESTROY_OK\n");
     }
-    /* Matches upstream videoTest teardown: release display allocations, then RSX. */
-    for (i = 0; i < BUFFER_COUNT; ++i) {
-        if (buffers[i].ptr) {
-            rsxFree(buffers[i].ptr);
-            buffers[i].ptr = NULL;
-        }
-    }
-    if (depth_buffer) {
-        rsxFree(depth_buffer);
-        depth_buffer = NULL;
-    }
-    if (context) {
-        rsxFinish(context, 1);
-        context = NULL;
-        record("STAGE=RSX_FINISH_OK\n");
-    }
-    if (host_addr) {
-        free(host_addr);
-        host_addr = NULL;
-    }
+
+    rsxkit_shutdown();
+    record("STAGE=RSXKIT_SHUTDOWN_OK\n");
+
     if (pad_initialized) {
         ioPadEnd();
         pad_initialized = 0;
+        record("STAGE=PAD_END_OK\n");
     }
-    log_number("FRAMES_SUBMITTED", frames_presented);
+
+    log_number("FRAMES_EXECUTED", (uint32_t)frames_executed);
     if (log_fd >= 0) {
         (void)sysFsClose(log_fd);
         log_fd = -1;
@@ -256,87 +203,116 @@ static void cleanup(void) {
 }
 
 int main(void) {
-    padInfo padinfo;
-    padData paddata;
-    uint32_t i, current = 0, frame = 0, keys;
-    s32 module_result = sysModuleLoad(SYSMODULE_FS);
-    if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
-    if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
-    record("MGBA-PS3-FIRST-IMAGE\nSTAGE=MAIN_REACHED\n");
+    rsxkit_config video_cfg;
+    int32_t video_modes[4];
+    const rsxkit_view view = {
+        RSXKIT_SCALE_INTEGER,
+        RSXKIT_FILTER_NEAREST,
+        3.0f / 2.0f
+    };
+    s32 module_result;
 
-    host_addr = memalign(1024 * 1024, HOST_SIZE);
-    if (!host_addr) { record("STAGE=HOST_ALLOC_FAILED\n"); cleanup(); return 12; }
-    rsxInit(&context, COMMAND_SIZE, HOST_SIZE, host_addr);
-    if (!context) { record("STAGE=RSX_INIT_FAILED\n"); cleanup(); return 13; }
-    record("STAGE=RSX_INIT_OK\n");
+    module_result = sysModuleLoad(SYSMODULE_FS);
+    if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE)
+        return 10;
+    if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC,
+                  &log_fd, 0, 0) != 0)
+        return 11;
 
-    if (init_video() != 0) { cleanup(); return 14; }
-    gcmSetFlipMode(GCM_FLIP_VSYNC);
-    depth_pitch = width * sizeof(uint32_t);
-    depth_buffer = (uint32_t *)rsxMemalign(64, (height * depth_pitch) * 2u);
-    if (!depth_buffer || rsxAddressToOffset(depth_buffer, &depth_offset) != 0) {
-        record("STAGE=DEPTH_BUFFER_SETUP_FAILED\n"); cleanup(); return 15;
+    record("MGBA-PS3-RSXKIT-LIVE\nSTAGE=MAIN_REACHED\n");
+
+    make_video_config(&video_cfg, video_modes);
+    if (rsxkit_init(&video_cfg) != RSXKIT_OK) {
+        record("STAGE=RSXKIT_INIT_FAILED\n");
+        cleanup();
+        return 12;
     }
-    gcmResetFlipStatus();
+    record("STAGE=RSXKIT_INIT_OK\n");
 
-    if (init_core() != 0) { cleanup(); return 18; }
-    for (i = 0; i < BUFFER_COUNT; ++i) {
-        if (make_buffer(i) != 0) {
-            record("STAGE=DISPLAY_BUFFER_SETUP_FAILED\n"); cleanup(); return 16;
+    {
+        const rsxkit_screen *screen = rsxkit_screen_info();
+        if (!screen || !screen->width || !screen->height) {
+            record("STAGE=RSXKIT_SCREEN_INFO_FAILED\n");
+            cleanup();
+            return 13;
         }
+        log_number("VIDEO_WIDTH", screen->width);
+        log_number("VIDEO_HEIGHT", screen->height);
     }
-    record("STAGE=DISPLAY_BUFFERS_OK\n");
+
+    display_fb = rsxkit_fb_create(GBA_WIDTH, GBA_HEIGHT);
+    if (!display_fb) {
+        record("STAGE=RSXKIT_FB_CREATE_FAILED\n");
+        cleanup();
+        return 14;
+    }
+    record("STAGE=RSXKIT_FB_CREATE_OK\n");
+
+    if (init_core() != 0) {
+        cleanup();
+        return 15;
+    }
 
     if (ioPadInit(7) != 0) {
         record("STAGE=PAD_INIT_FAILED\n");
         cleanup();
-        return 19;
+        return 16;
     }
     pad_initialized = 1;
     record("STAGE=PAD_INIT_OK\n");
     sysUtilRegisterCallback(0, sysutil_callback, NULL);
 
-    /* Same first-buffer convention and continuous two-buffer loop as PSL1GHT videoTest. */
-    if (flip_buffer(BUFFER_COUNT - 1) != 0) { cleanup(); return 17; }
-    record("STAGE=FIRST_FLIP_SUBMITTED\n");
-
-    running = 1;
     record("STAGE=CONTINUOUS_LOOP_STARTED\n");
+    running = 1;
     while (running) {
-        keys = 0;
+        uint32_t keys;
+
         sysUtilCheckCallback();
-        if (ioPadGetInfo(&padinfo) == 0) {
-            for (i = 0; i < MAX_PADS; ++i) {
-                if (padinfo.status[i]) {
-                    if (ioPadGetData(i, &paddata) == 0) {
-                        /* L3 + R3 is the emulator exit chord; Cross remains GBA A. */
-                        if (paddata.BTN_START && paddata.BTN_SELECT) running = 0;
-                        if (paddata.BTN_CROSS)    keys |= 1u << GBA_KEY_A;
-                        if (paddata.BTN_CIRCLE)   keys |= 1u << GBA_KEY_B;
-                        if (paddata.BTN_SELECT)   keys |= 1u << GBA_KEY_SELECT;
-                        if (paddata.BTN_START)    keys |= 1u << GBA_KEY_START;
-                        if (paddata.BTN_RIGHT)    keys |= 1u << GBA_KEY_RIGHT;
-                        if (paddata.BTN_LEFT)     keys |= 1u << GBA_KEY_LEFT;
-                        if (paddata.BTN_UP)       keys |= 1u << GBA_KEY_UP;
-                        if (paddata.BTN_DOWN)     keys |= 1u << GBA_KEY_DOWN;
-                        if (paddata.BTN_R1)       keys |= 1u << GBA_KEY_R;
-                        if (paddata.BTN_L1)       keys |= 1u << GBA_KEY_L;
-                    }
-                    break;
-                }
-            }
+        if (!running)
+            break;
+
+        keys = poll_gba_keys();
+        if (!running)
+            break;
+
+        /*
+         * Do not advance the emulated game faster than the display. While a
+         * flip is pending, continue servicing system callbacks before the
+         * next core frame is executed.
+         */
+        while (running && !rsxkit_frame_ready()) {
+            sysUtilCheckCallback();
+            if (!running)
+                break;
+            usleep(1000);
         }
-        if (!running) break;
+        if (!running)
+            break;
+
         core->setKeys(core, keys);
-        if (wait_flip() != 0) break;
         core->runFrame(core);
-        if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
-        draw_frame(buffers[current].ptr, frame);
-        if (flip_buffer(buffers[current].id) != 0) break;
-        current ^= 1u;
-        ++frame;
-        if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
+        if (frames_executed == 0)
+            record("STAGE=FIRST_FRAME_RETURNED\n");
+
+        rsxkit_frame_begin(0x000000);
+        if (rsxkit_fb_upload(display_fb, framebuffer, GBA_WIDTH, GBA_HEIGHT,
+                             GBA_WIDTH * sizeof(mColor), RSXKIT_RGB565) != RSXKIT_OK) {
+            record("STAGE=RGB565_UPLOAD_FAILED\n");
+            break;
+        }
+        if (frames_executed == 0)
+            record("STAGE=RGB565_UPLOAD_OK\n");
+
+        rsxkit_fb_draw(display_fb, &view, NULL);
+        rsxkit_frame_end();
+
+        ++frames_executed;
+        if (frames_executed == 1)
+            record("STAGE=FIRST_FRAME_PRESENTED\n");
+        if ((frames_executed % FRAME_LOG_INTERVAL) == 0)
+            log_number("FRAMES_EXECUTED", (uint32_t)frames_executed);
     }
+
     record("STAGE=LOOP_EXITED\n");
     cleanup();
     return 0;

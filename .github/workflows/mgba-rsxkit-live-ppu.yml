@@ -2,7 +2,7 @@ name: mGBA PS3 RSXKit live integration
 on:
   workflow_dispatch:
   push:
-    branches: [ integration/mgba-rsxkit-live ]
+    branches: [ integration/mgba-rsxkit-live, experiment/rsxkit-rgb565-original-pitch ]
     paths:
       - ".github/workflows/mgba-rsxkit-live-ppu.yml"
       - "tests/mgba-first-image/**"

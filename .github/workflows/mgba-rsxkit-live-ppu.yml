@@ -2,7 +2,7 @@ name: mGBA PS3 RSXKit live integration
 on:
   workflow_dispatch:
   push:
-    branches: [ integration/mgba-rsxkit-live, experiment/rsxkit-rgb565-original-pitch, experiment/rsxkit-rgb565-channel-order ]
+    branches: [ integration/mgba-rsxkit-live, experiment/rsxkit-rgb565-original-pitch, experiment/rsxkit-rgb565-channel-order, experiment/rsxkit-xrgb8888-isolation ]
     paths:
       - ".github/workflows/mgba-rsxkit-live-ppu.yml"
       - "tests/mgba-first-image/**"
@@ -117,19 +117,19 @@ jobs:
         run: |
           set -euxo pipefail
           make -C tests/mgba-first-image 2>&1 | tee first-image-build.log
-          test -s tests/mgba-first-image/mgba_ps3_first_image.elf
-          file tests/mgba-first-image/mgba_ps3_first_image.elf
+          test -s tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.elf
+          file tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.elf
           readelf -h tests/mgba-first-image/mgba_ps3_first_image.elf | tee first-image-elf-header.txt
           grep -q "ELF64" first-image-elf-header.txt
           grep -q "PowerPC64" first-image-elf-header.txt
           make -C tests/mgba-first-image pkg 2>&1 | tee first-image-package.log
-          cp tests/mgba-first-image/mgba_ps3_first_image.self .
-          cp tests/mgba-first-image/mgba_ps3_first_image.pkg .
-          cp tests/mgba-first-image/mgba_ps3_first_image.gnpdrm.pkg .
+          cp tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.self .
+          cp tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.pkg .
+          cp tests/mgba-first-image/mgba_ps3_04_rsxkit_xrgb8888_isolation.gnpdrm.pkg .
       - name: Upload integration artifacts and logs
         uses: actions/upload-artifact@v4
         with:
-          name: mgba-ps3-rsxkit-live
+          name: mgba-ps3-test-04-xrgb8888-isolation
           if-no-files-found: error
           path: |
             mgba_ps3_first_image.elf

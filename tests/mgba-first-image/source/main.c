@@ -222,10 +222,16 @@ int main(void) {
     record("MGBA-PS3-RSXKIT-LIVE\nSTAGE=MAIN_REACHED\n");
 
     make_video_config(&video_cfg, video_modes);
-    if (rsxkit_init(&video_cfg) != RSXKIT_OK) {
-        record("STAGE=RSXKIT_INIT_FAILED\n");
-        cleanup();
-        return 12;
+    {
+        int rsx_init_result = rsxkit_init(&video_cfg);
+        if (rsx_init_result != RSXKIT_OK) {
+            char line[96];
+            (void)snprintf(line, sizeof(line), "RSXKIT_INIT_ERROR=%d\\n", rsx_init_result);
+            record("STAGE=RSXKIT_INIT_FAILED\\n");
+            record(line);
+            cleanup();
+            return 12;
+        }
     }
     record("STAGE=RSXKIT_INIT_OK\n");
 

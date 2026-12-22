@@ -5,8 +5,9 @@ This is a diagnostic build, not a claim that the video path is fixed.
 ## Exact change from test 03
 
 - Removes the incorrect red/blue channel-swap conversion used by the previous RGB565 experiment.
-- Expands each mGBA-native RGB565 pixel on the CPU into a 32-bit `0x00RRGGBB` value.
-- Uploads that buffer with `RSXKIT_XRGB8888`, whose documented PS3 byte layout is X, R, G, B.
+- First presents a diagnostic pattern written directly as known XRGB8888 values, bypassing mGBA and RGB565 conversion.
+- Then expands each mGBA-native RGB565 game pixel on the CPU into a 32-bit `0x00RRGGBB` value.
+- Uploads both buffers with `RSXKIT_XRGB8888`, whose expected PS3 byte layout is X, R, G, B.
 - Keeps RSXKit's texture upload, blit, scaling, nearest filtering, active video mode, and frame loop otherwise unchanged.
 - Does not call `videoConfigure` or request a new output resolution.
 
@@ -20,10 +21,10 @@ This is a diagnostic build, not a claim that the video path is fixed.
 
 ## Diagnostic sequence
 
-The app first presents the same eight-bar RGB diagnostic pattern for 120 display frames, then starts FFTA. The relevant log stages are:
+The app first presents a direct XRGB8888 eight-bar pattern for 120 display frames, then starts FFTA. This separates RSXKit's XRGB8888 upload/draw path from the later mGBA RGB565-to-XRGB conversion. The relevant log stages are:
 
 - `STAGE=XRGB8888_UPLOAD_OK`
-- `STAGE=XRGB8888_DIAGNOSTIC_PATTERN_PRESENTED`
+- `STAGE=XRGB8888_DIRECT_PATTERN_PRESENTED`
 - `STAGE=DIAGNOSTIC_PATTERN_COMPLETE`
 - `STAGE=FIRST_GAME_FRAME_RETURNED`
 - `STAGE=XRGB8888_UPLOAD_FAILED` (only on upload error)

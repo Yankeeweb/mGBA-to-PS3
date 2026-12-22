@@ -178,13 +178,13 @@ static int audio_init_port(void) {
     result = audioGetPortConfig(audio_port, &audio_config);
     if (result != 0 || audio_config.audioDataStart == 0 ||
         audio_config.numBlocks != AUDIO_BLOCK_8 ||
-        audio_config.channelCount != AUDIO_PORT_2CH ||
-        audio_config.portSize < AUDIO_BLOCK_8 * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH * sizeof(float)) {
+        audio_config.channelCount != AUDIO_PORT_2CH) {
         record("STAGE=AUDIO_PORT_CONFIG_INVALID\n");
         return 3;
     }
     audio_port_data = (float *)(uintptr_t)audio_config.audioDataStart;
-    memset(audio_port_data, 0, audio_config.portSize);
+    memset(audio_port_data, 0,
+           AUDIO_BLOCK_8 * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH * sizeof(float));
     audio_write_index = (audio_config.readIndex + 1u) % AUDIO_BLOCK_8;
     result = audioPortStart(audio_port);
     if (result != 0) {

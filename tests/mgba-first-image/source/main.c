@@ -99,7 +99,7 @@ static void perf_add(perf_metric *metric, uint64_t elapsed) {
 
 static void log_u64(const char *key, uint64_t value) {
     char line[112];
-    (void)snprintf(line, sizeof(line), "%s=%llu\\n", key,
+    (void)snprintf(line, sizeof(line), "%s=%llu\n", key,
                    (unsigned long long)value);
     record(line);
 }
@@ -128,15 +128,13 @@ static void perf_log_window(void) {
     perf_log_metric("DRAW", &perf_draw, perf_window_frames);
     perf_log_metric("FLIP_SUBMIT", &perf_flip_submit, perf_window_frames);
     perf_log_metric("FRAME_TOTAL", &perf_frame, perf_window_frames);
-    log_u64("PERF_AUDIO_FILL_US_TOTAL", perf_audio_fill_us);
-    record("PERF_WINDOW_END\\n");
+    record("PERF_WINDOW_END\n");
     memset(&perf_input, 0, sizeof(perf_input));
     memset(&perf_wait_flip, 0, sizeof(perf_wait_flip));
     memset(&perf_core, 0, sizeof(perf_core));
     memset(&perf_draw, 0, sizeof(perf_draw));
     memset(&perf_flip_submit, 0, sizeof(perf_flip_submit));
     memset(&perf_frame, 0, sizeof(perf_frame));
-    perf_audio_fill_us = 0;
     perf_window_frames = 0;
     perf_window_start = now;
 }
@@ -377,6 +375,7 @@ static void audio_shutdown(void) {
         (void)sysThreadJoin(audio_thread, &thread_result);
         audio_worker_created = 0;
         record("STAGE=AUDIO_WORKER_JOINED\n");
+        log_u64("PERF_AUDIO_FILL_US_TOTAL", perf_audio_fill_us);
     }
     if (audio_started) {
         (void)audioPortStop(audio_port);

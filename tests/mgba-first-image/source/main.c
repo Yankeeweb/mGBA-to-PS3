@@ -13,7 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_first_image.txt"
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_04_xrgb8888_isolation.txt"
 #define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"
 #define GBA_WIDTH 240
 #define GBA_HEIGHT 160

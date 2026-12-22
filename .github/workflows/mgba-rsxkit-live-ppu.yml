@@ -1,0 +1,140 @@
+name: mGBA PS3 RSXKit live integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [ integration/mgba-rsxkit-live ]
+    paths:
+      - ".github/workflows/mgba-rsxkit-live-ppu.yml"
+      - "tests/mgba-first-image/**"
+      - "patches/rsxkit-preserve-video.py"
+permissions:
+  contents: read
+jobs:
+  build-rsxkit-live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev cmake
+      - name: Download pinned PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/ps3dev/bin" >> "$GITHUB_PATH"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Checkout pinned mGBA and add FD VFS backend
+        run: |
+          git clone --filter=blob:none https://github.com/mgba-emu/mgba.git mgba
+          git -C mgba checkout 52de910807c0178d6cfb088aa350952569e8f08f
+          sed -i '/^set(CORE_VFS_SRC /a list(APPEND CORE_VFS_SRC $ENV{GITHUB_WORKSPACE}/mgba/src/util/vfs/vfs-fd.c)' mgba/CMakeLists.txt
+      - name: Configure PPU toolchain
+        run: |
+          cat > ps3-ppu-toolchain.cmake <<'EOF'
+          set(CMAKE_SYSTEM_NAME Generic)
+          set(CMAKE_SYSTEM_PROCESSOR powerpc64)
+          set(CMAKE_C_COMPILER "$ENV{PS3DEV}/ppu/bin/ppu-gcc")
+          set(CMAKE_CXX_COMPILER "$ENV{PS3DEV}/ppu/bin/ppu-g++")
+          set(CMAKE_AR "$ENV{PS3DEV}/ppu/bin/ppu-ar" CACHE FILEPATH "")
+          set(CMAKE_RANLIB "$ENV{PS3DEV}/ppu/bin/ppu-ranlib" CACHE FILEPATH "")
+          set(PS3_FLAGS "-U__STRICT_ANSI__ -DPATH_MAX=4096 -mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -I$ENV{PS3DEV}/ppu/include -DCOLOR_16_BIT -DCOLOR_5_6_5 -DENABLE_VFS_FD")
+          set(CMAKE_C_FLAGS_INIT "${PS3_FLAGS}")
+          set(CMAKE_CXX_FLAGS_INIT "${PS3_FLAGS}")
+          set(CMAKE_FIND_ROOT_PATH $ENV{PS3DEV}/ppu $ENV{PS3DEV}/portlibs/ppu)
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+          set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+          EOF
+      - name: Build pinned GBA core
+        run: |
+          set -euxo pipefail
+          cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
+          cmake --build mgba-build --parallel 2 2>&1 | tee mgba-core-build.log
+          test -s mgba-build/libmgba.a
+      - name: Checkout and prepare RSXKit 2D path
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v0.1.0 https://github.com/ricowp81/rsxkit.git rsxkit
+          python3 - <<'PY'
+          from pathlib import Path
+          mk = Path("rsxkit/Makefile")
+          ms = mk.read_text()
+          old_sources = "SRCS     := $(wildcard $(HERE)/src/*.c)"
+          new_sources = "SRCS     := $(addprefix $(HERE)/src/,fb.c fifo.c fprog.c video.c wait.c)"
+          if ms.count(old_sources) != 1:
+              raise SystemExit("Could not identify RSXKit source-list declaration")
+          mk.write_text(ms.replace(old_sources, new_sources, 1))
+          ms = mk.read_text()
+          shader_rules = [
+              ("$(VERB)cgcomp -v $< $@", "$(VERB)cgcomp -quiet -profile rsx_vp -bin $(CGCFLAGS) -o $@ $<"),
+              ("$(VERB)cgcomp -f $(CGFLAGS) $< $@", "$(VERB)cgcomp -quiet -profile rsx_fp -bin -o $@ $<"),
+          ]
+          for old_rule, new_rule in shader_rules:
+              if ms.count(old_rule) != 1:
+                  raise SystemExit("Could not identify RSXKit shader rule: " + old_rule)
+              ms = ms.replace(old_rule, new_rule, 1)
+          mk.write_text(ms)
+          p = Path("rsxkit/src/draw3d.c")
+          if p.exists():
+              s = p.read_text()
+              replacements = [
+                  ("\tu32 const_start;\n", ""),
+                  ("\tp->const_start = p->vp->const_start;\n", ""),
+                  ("p->const_start + p->lerp->index", "p->lerp->index"),
+                  ("p->const_start + p->consts[0]->index", "p->consts[0]->index"),
+              ]
+              for old, new in replacements:
+                  if s.count(old) != 1:
+                      raise SystemExit("Unexpected RSXKit draw3d compatibility source")
+                  s = s.replace(old, new, 1)
+              p.write_text(s)
+          PY
+          python3 patches/rsxkit-preserve-video.py
+          test -x "$PS3DEV/bin/rsx-cgc"
+          ln -sf "$PS3DEV/bin/rsx-cgc" "$PS3DEV/bin/cgcomp"
+          command -v cgcomp
+          command -v bin2s
+          make -C rsxkit OUT="$GITHUB_WORKSPACE/rsxkit-build" 2>&1 | tee rsxkit-build.log
+          test -s rsxkit-build/librsxkit.a
+      - name: Link and package mGBA RSXKit live test
+        run: |
+          set -euxo pipefail
+          make -C tests/mgba-first-image 2>&1 | tee first-image-build.log
+          test -s tests/mgba-first-image/mgba_ps3_first_image.elf
+          file tests/mgba-first-image/mgba_ps3_first_image.elf
+          readelf -h tests/mgba-first-image/mgba_ps3_first_image.elf | tee first-image-elf-header.txt
+          grep -q "ELF64" first-image-elf-header.txt
+          grep -q "PowerPC64" first-image-elf-header.txt
+          make -C tests/mgba-first-image pkg 2>&1 | tee first-image-package.log
+          cp tests/mgba-first-image/mgba_ps3_first_image.self .
+          cp tests/mgba-first-image/mgba_ps3_first_image.pkg .
+          cp tests/mgba-first-image/mgba_ps3_first_image.gnpdrm.pkg .
+      - name: Upload integration artifacts and logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-rsxkit-live
+          if-no-files-found: error
+          path: |
+            mgba_ps3_first_image.elf
+            mgba_ps3_first_image.self
+            mgba_ps3_first_image.pkg
+            mgba_ps3_first_image.gnpdrm.pkg
+            first-image-elf-header.txt
+            mgba-core-build.log
+            rsxkit-build.log
+            first-image-build.log
+            first-image-package.log

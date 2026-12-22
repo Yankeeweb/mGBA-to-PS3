@@ -12,7 +12,7 @@ CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE) -U__STRICT_ANSI__
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--gc-sections
-LIBS := -laudio -lsysutil -lsysfs -llv2 -lm
+LIBS := -laudio -lsysutil -lsysfs -lsysmodule -llv2 -lm
 LIBDIRS :=
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)

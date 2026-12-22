@@ -1,6 +1,8 @@
 #include <mgba/core/core.h>
 #include <mgba-util/audio-buffer.h>
 #include <audio/audio.h>
+#include <sys/event_queue.h>
+#include <sys/thread.h>
 #include <mgba/internal/gba/input.h>
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
@@ -46,17 +48,22 @@ static int pad_initialized;
 /* PS3 audio port: 48 kHz, stereo, float32, 256-frame blocks. */
 static audioPortConfig audio_config;
 static u32 audio_port;
-static u32 audio_write_index;
 static float *audio_port_data;
 static int audio_initialized;
 static int audio_port_open;
 static int audio_started;
+static int audio_event_queue_created;
+static int audio_event_queue_attached;
+static int audio_worker_created;
+static sys_event_queue_t audio_event_queue;
+static sys_ipc_key_t audio_event_key;
+static sys_ppu_thread_t audio_thread;
+static volatile int audio_worker_running;
+static volatile uint32_t audio_queue_read;
+static volatile uint32_t audio_queue_write;
 static struct mAVStream av_stream;
 static int16_t audio_scratch[AUDIO_SCRATCH_FRAMES * 2];
 static int16_t audio_queue[AUDIO_QUEUE_FRAMES * 2];
-static size_t audio_queue_read;
-static size_t audio_queue_write;
-static size_t audio_queue_count;
 static uint32_t audio_source_rate = 32768;
 static uint64_t audio_source_index;
 static uint64_t audio_next_output_num;
@@ -66,6 +73,9 @@ static int16_t audio_previous_right;
 static uint32_t audio_queue_dropped;
 static uint32_t audio_underrun_frames;
 static uint32_t audio_samples_queued;
+static uint32_t audio_events_received;
+static uint32_t audio_blocks_written;
+static uint32_t audio_late_blocks;
 
 static uint32_t frames_presented;
 static struct {
@@ -88,16 +98,30 @@ static void log_number(const char *key, uint32_t value) {
 }
 
 static void audio_queue_push(int16_t left, int16_t right) {
-    if (audio_queue_count == AUDIO_QUEUE_FRAMES) {
-        audio_queue_read = (audio_queue_read + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
-        --audio_queue_count;
+    uint32_t write_index = audio_queue_write;
+    uint32_t read_index = audio_queue_read;
+    if ((uint32_t)(write_index - read_index) >= AUDIO_QUEUE_FRAMES) {
         ++audio_queue_dropped;
+        return;
     }
-    audio_queue[audio_queue_write * 2u] = left;
-    audio_queue[audio_queue_write * 2u + 1u] = right;
-    audio_queue_write = (audio_queue_write + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
-    ++audio_queue_count;
+    audio_queue[(write_index & (AUDIO_QUEUE_FRAMES - 1u)) * 2u] = left;
+    audio_queue[(write_index & (AUDIO_QUEUE_FRAMES - 1u)) * 2u + 1u] = right;
+    __sync_synchronize();
+    audio_queue_write = write_index + 1u;
     ++audio_samples_queued;
+}
+
+static int audio_queue_pop(int16_t *left, int16_t *right) {
+    uint32_t read_index = audio_queue_read;
+    uint32_t write_index;
+    __sync_synchronize();
+    write_index = audio_queue_write;
+    if (read_index == write_index) return 0;
+    *left = audio_queue[(read_index & (AUDIO_QUEUE_FRAMES - 1u)) * 2u];
+    *right = audio_queue[(read_index & (AUDIO_QUEUE_FRAMES - 1u)) * 2u + 1u];
+    __sync_synchronize();
+    audio_queue_read = read_index + 1u;
+    return 1;
 }
 
 static void audio_resampler_reset(void) {
@@ -153,87 +177,149 @@ static void audio_post_buffer(struct mAVStream *stream, struct mAudioBuffer *buf
     }
 }
 
-static int audio_init_port(void) {
-    audioPortParam params;
-    int result;
-    memset(&params, 0, sizeof(params));
-    result = audioInit();
-    if (result != 0) {
-        record("STAGE=AUDIO_INIT_FAILED\n");
-        return 1;
-    }
-    audio_initialized = 1;
-    params.numChannels = AUDIO_PORT_2CH;
-    params.numBlocks = AUDIO_BLOCK_8;
-    params.attrib = 0;
-    params.level = 1.0f;
-    result = audioPortOpen(&params, &audio_port);
-    if (result != 0) {
-        record("STAGE=AUDIO_PORT_OPEN_FAILED\n");
-        return 2;
-    }
-    audio_port_open = 1;
-    memset(&audio_config, 0, sizeof(audio_config));
-    result = audioGetPortConfig(audio_port, &audio_config);
-    if (result != 0 || audio_config.audioDataStart == 0 ||
-        audio_config.numBlocks != AUDIO_BLOCK_8 ||
-        audio_config.channelCount != AUDIO_PORT_2CH) {
-        record("STAGE=AUDIO_PORT_CONFIG_INVALID\n");
-        return 3;
-    }
-    audio_port_data = (float *)(uintptr_t)audio_config.audioDataStart;
-    memset(audio_port_data, 0,
-           AUDIO_BLOCK_8 * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH * sizeof(float));
-    audio_write_index = (audio_config.readIndex + 1u) % AUDIO_BLOCK_8;
-    result = audioPortStart(audio_port);
-    if (result != 0) {
-        record("STAGE=AUDIO_PORT_START_FAILED\n");
-        return 4;
-    }
-    audio_started = 1;
-    record("STAGE=AUDIO_PORT_STARTED\n");
-    return 0;
-}
-
 static void audio_fill_block(u32 block_index) {
     float *destination = audio_port_data +
         block_index * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH;
     unsigned i;
     for (i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) {
         int16_t left = 0, right = 0;
-        if (audio_queue_count) {
-            left = audio_queue[audio_queue_read * 2u];
-            right = audio_queue[audio_queue_read * 2u + 1u];
-            audio_queue_read = (audio_queue_read + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
-            --audio_queue_count;
-        } else {
+        if (!audio_queue_pop(&left, &right))
             ++audio_underrun_frames;
-        }
         destination[i * 2u] = (float)left / 32768.0f;
         destination[i * 2u + 1u] = (float)right / 32768.0f;
     }
 }
 
-static void audio_pump(void) {
-    u32 read_index;
-    if (!audio_started) return;
-    if (audioGetPortConfig(audio_port, &audio_config) != 0) {
-        record("STAGE=AUDIO_PORT_CONFIG_READ_FAILED\n");
-        return;
+static void audio_worker(void *arg) {
+    volatile uint64_t *read_counter =
+        (volatile uint64_t *)(uintptr_t)audio_config.readIndex;
+    const u32 count = (u32)audio_config.numBlocks;
+    uint64_t absolute_read = 0;
+    uint64_t next_write = 1;
+    uint32_t last_mod = 0;
+
+    (void)arg;
+    while (audio_worker_running) {
+        sys_event_t event;
+        s32 result = sysEventQueueReceive(audio_event_queue, &event, 100000);
+        uint32_t current_mod;
+        uint64_t delta;
+        if (result != 0) continue;
+        ++audio_events_received;
+
+        current_mod = (uint32_t)(*read_counter % count);
+        delta = (current_mod + count - last_mod) % count;
+        absolute_read += delta;
+        last_mod = current_mod;
+
+        if (next_write <= absolute_read) {
+            ++audio_late_blocks;
+            next_write = absolute_read + 1u;
+        }
+        while (next_write <= absolute_read + 4u && audio_worker_running) {
+            audio_fill_block((u32)(next_write % count));
+            ++next_write;
+            ++audio_blocks_written;
+        }
     }
-    read_index = audio_config.readIndex;
-    if (read_index >= AUDIO_BLOCK_8) return;
-    while (audio_write_index != read_index) {
-        audio_fill_block(audio_write_index);
-        audio_write_index = (audio_write_index + 1u) % AUDIO_BLOCK_8;
+    sysThreadExit(0);
+}
+
+static int audio_init_port(void) {
+    audioPortParam params;
+    int result;
+    memset(&params, 0, sizeof(params));
+    result = audioInit();
+    if (result != 0) {
+        record("STAGE=AUDIO_INIT_FAILED\\n");
+        return 1;
     }
+    audio_initialized = 1;
+    params.numChannels = AUDIO_PORT_2CH;
+    params.numBlocks = AUDIO_BLOCK_8;
+    params.attrib = AUDIO_PORT_INITLEVEL;
+    params.level = 1.0f;
+    result = audioPortOpen(&params, &audio_port);
+    if (result != 0) {
+        record("STAGE=AUDIO_PORT_OPEN_FAILED\\n");
+        audio_shutdown();
+        return 2;
+    }
+    audio_port_open = 1;
+    memset(&audio_config, 0, sizeof(audio_config));
+    result = audioGetPortConfig(audio_port, &audio_config);
+    if (result != 0 || audio_config.audioDataStart == 0 ||
+        audio_config.readIndex == 0 ||
+        audio_config.numBlocks != AUDIO_BLOCK_8 ||
+        audio_config.channelCount != AUDIO_PORT_2CH) {
+        record("STAGE=AUDIO_PORT_CONFIG_INVALID\\n");
+        audio_shutdown();
+        return 3;
+    }
+    audio_port_data = (float *)(uintptr_t)audio_config.audioDataStart;
+    memset(audio_port_data, 0,
+           AUDIO_BLOCK_8 * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH * sizeof(float));
+
+    result = audioCreateNotifyEventQueue(&audio_event_queue, &audio_event_key);
+    if (result != 0) {
+        record("STAGE=AUDIO_EVENT_QUEUE_CREATE_FAILED\\n");
+        audio_shutdown();
+        return 4;
+    }
+    audio_event_queue_created = 1;
+    result = audioSetNotifyEventQueue(audio_event_key);
+    if (result != 0) {
+        record("STAGE=AUDIO_EVENT_QUEUE_ATTACH_FAILED\\n");
+        audio_shutdown();
+        return 5;
+    }
+    audio_event_queue_attached = 1;
+    sysEventQueueDrain(audio_event_queue);
+    record("STAGE=AUDIO_EVENT_QUEUE_READY\\n");
+
+    result = audioPortStart(audio_port);
+    if (result != 0) {
+        record("STAGE=AUDIO_PORT_START_FAILED\\n");
+        audio_shutdown();
+        return 6;
+    }
+    audio_started = 1;
+    record("STAGE=AUDIO_PORT_STARTED\\n");
+
+    audio_worker_running = 1;
+    result = sysThreadCreate(&audio_thread, audio_worker, NULL, 100, 0x10000,
+                             THREAD_JOINABLE, "mgba_audio_worker");
+    if (result != 0) {
+        audio_worker_running = 0;
+        record("STAGE=AUDIO_WORKER_CREATE_FAILED\\n");
+        audio_shutdown();
+        return 7;
+    }
+    audio_worker_created = 1;
+    record("STAGE=AUDIO_WORKER_STARTED\\n");
+    return 0;
 }
 
 static void audio_shutdown(void) {
+    u64 thread_result = 0;
+    if (audio_worker_created) {
+        audio_worker_running = 0;
+        (void)sysThreadJoin(audio_thread, &thread_result);
+        audio_worker_created = 0;
+        record("STAGE=AUDIO_WORKER_JOINED\\n");
+    }
     if (audio_started) {
         (void)audioPortStop(audio_port);
         audio_started = 0;
-        record("STAGE=AUDIO_PORT_STOPPED\n");
+        record("STAGE=AUDIO_PORT_STOPPED\\n");
+    }
+    if (audio_event_queue_attached) {
+        (void)audioRemoveNotifyEventQueue(audio_event_key);
+        audio_event_queue_attached = 0;
+    }
+    if (audio_event_queue_created) {
+        (void)sysEventQueueDestroy(audio_event_queue, 0);
+        audio_event_queue_created = 0;
     }
     if (audio_port_open) {
         (void)audioPortClose(audio_port);
@@ -243,11 +329,13 @@ static void audio_shutdown(void) {
         (void)audioQuit();
         audio_initialized = 0;
     }
+    log_number("AUDIO_EVENTS_RECEIVED", audio_events_received);
+    log_number("AUDIO_BLOCKS_WRITTEN", audio_blocks_written);
+    log_number("AUDIO_LATE_BLOCKS", audio_late_blocks);
     log_number("AUDIO_SAMPLES_QUEUED", audio_samples_queued);
     log_number("AUDIO_QUEUE_DROPPED", audio_queue_dropped);
     log_number("AUDIO_UNDERRUN_FRAMES", audio_underrun_frames);
 }
-
 
 static void sysutil_callback(u64 status, u64 param, void *userdata) {
     (void)param;
@@ -531,7 +619,6 @@ int main(void) {
         core->setKeys(core, keys);
         if (wait_flip() != 0) break;
         core->runFrame(core);
-        audio_pump();
         if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
         draw_frame(buffers[current].ptr, frame);
         if (flip_buffer(buffers[current].id) != 0) break;

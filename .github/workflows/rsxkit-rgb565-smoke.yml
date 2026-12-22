@@ -3,11 +3,12 @@ name: rsxkit RGB565 framebuffer smoke test
 on:
   workflow_dispatch:
   push:
-    branches: [ experiment/rsxkit-rgb565-smoke ]
+    branches: [ experiment/rsxkit-preserve-video ]
     paths:
       - ".github/workflows/rsxkit-rgb565-smoke.yml"
       - "tests/rsxkit-rgb565-smoke/**"
       - "patches/rsxkit-psl1ght-parameter-index.patch"
+      - "patches/rsxkit-preserve-video.py"
 permissions:
   contents: read
 jobs:
@@ -81,6 +82,7 @@ jobs:
               raise SystemExit("const_start remains after compatibility edits")
           print("RSXKit PSL1GHT compatibility edits applied and verified")
           PY
+          python3 patches/rsxkit-preserve-video.py
           test -x "$PS3DEV/bin/rsx-cgc"
           ln -sf "$PS3DEV/bin/rsx-cgc" "$PS3DEV/bin/cgcomp"
           test -x "$PS3DEV/bin/cgcomp"

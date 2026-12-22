@@ -80,6 +80,8 @@ static uint32_t audio_blocks_written;
 static uint32_t audio_late_blocks;
 static uint64_t perf_audio_fill_us;
 
+static void record(const char *s);
+
 typedef struct {
     uint64_t total_us;
     uint64_t max_us;
@@ -710,6 +712,7 @@ int main(void) {
         if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
         if (perf_window_frames >= PERF_WINDOW_FRAMES) perf_log_window();
     }
+    if (perf_window_frames) perf_log_window();
     record("STAGE=LOOP_EXITED\n");
     cleanup();
     return 0;

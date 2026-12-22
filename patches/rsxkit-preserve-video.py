@@ -14,7 +14,7 @@ new = """static int init_video(const rsxkit_config *cfg)
 	videoState st;
 	videoResolution res;
 	if (videoGetState(VIDEO_PRIMARY, 0, &st) != 0 ||
-	    st.state != VIDEO_STATE_ENABLED ||
+	    st.state != 0 ||
 	    videoGetResolution(st.displayMode.resolution, &res) != 0 ||
 	    !res.width || !res.height)
 		return RSXKIT_EVIDEO;
@@ -31,4 +31,4 @@ new = """static int init_video(const rsxkit_config *cfg)
 if s.count(old) != 1:
     raise SystemExit("Unexpected RSXKit init_video source")
 p.write_text(s.replace(old, new, 1))
-print("RSXKit initialization now preserves active video mode; reconfigure unchanged")
+print("RSXKit initialization preserves the validated active video state (raw state 0); reconfigure unchanged")

@@ -39,3 +39,17 @@
 ## Criterio de salida
 
 Una fase no se considera terminada por compilar solamente. Debe incluir commit/versión, configuración, consola real usada cuando corresponda, pasos reproducibles, logs y resultado observado.
+
+ 
+## Addendum — 2026-12-22: updated next milestones
+
+The standalone RSXKit RGB565 test is now physically validated by the user: visible pattern, unchanged XMB resolution, and normal return to XMB.
+
+1. **P3 — Standalone RSXKit presentation:** completed on PS3 HEN.
+2. **P3b — Integrated mGBA framebuffer presentation:** candidate implemented on `integration/mgba-rsxkit-live`; CI build and package inspection pending, then physical test.
+3. **P4 — Sustained gameplay loop:** continuous loop is included in the candidate; stability and frame pacing require physical measurement.
+4. **P5 — Controller input:** existing DualShock 3 mapping is retained in the integrated candidate; verify on hardware rather than reimplementing it.
+5. **P6 — Save persistence:** SRAM/Flash/EEPROM.
+6. **P7 — Audio:** stable output and buffering.
+
+A CI success is not a hardware result. The integrated PKG must preserve the active XMB resolution, show a real mGBA frame, accept the existing controls, and exit cleanly before this phase is marked complete.

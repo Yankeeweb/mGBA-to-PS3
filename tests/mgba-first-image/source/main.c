@@ -22,6 +22,7 @@
 _Static_assert(sizeof(mColor) == 2, "mGBA must use 16-bit RGB565 pixels");
 
 static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
+static uint16_t rsx_upload_framebuffer[GBA_WIDTH * GBA_HEIGHT];
 static struct mCore *core;
 static rsxkit_fb *display_fb;
 static s32 log_fd = -1;
@@ -111,10 +112,28 @@ static void make_video_config(rsxkit_config *cfg, int32_t modes[4]) {
     cfg->num_modes = n;
 }
 
+/*
+ * mGBA's COLOR_5_6_5 native layout has red in bits 0..4 and blue in
+ * bits 11..15. RSXKit's RSXKIT_RGB565 texture expects red in the high
+ * five bits. Keep source pixels in mGBA-native layout and convert once.
+ */
+static uint16_t mgba_rgb565_to_rsx_rgb565(uint16_t pixel) {
+    return (uint16_t)(((pixel & 0x001Fu) << 11) |
+                      (pixel & 0x07E0u) |
+                      ((pixel & 0xF800u) >> 11));
+}
+
+static void convert_framebuffer_for_rsx(void) {
+    for (uint32_t i = 0; i < GBA_WIDTH * GBA_HEIGHT; ++i)
+        rsx_upload_framebuffer[i] =
+            mgba_rgb565_to_rsx_rgb565((uint16_t)framebuffer[i]);
+}
+
 static void fill_rgb565_diagnostic(void) {
+    /* mGBA-native BGR565 values; conversion yields standard RGB565. */
     static const mColor bars[8] = {
-        0xFFFF, 0xFFE0, 0x07FF, 0x07E0,
-        0xF81F, 0xF800, 0x001F, 0x0000
+        0xFFFF, 0x07FF, 0xFFE0, 0x07E0,
+        0xF81F, 0x001F, 0xF800, 0x0000
     };
     for (uint32_t y = 0; y < GBA_HEIGHT; ++y) {
         for (uint32_t x = 0; x < GBA_WIDTH; ++x) {
@@ -346,9 +365,10 @@ int main(void) {
                 record("STAGE=FIRST_GAME_FRAME_RETURNED\n");
         }
 
+        convert_framebuffer_for_rsx();
         rsxkit_frame_begin(0x000000);
-        if (rsxkit_fb_upload(display_fb, framebuffer, GBA_WIDTH, GBA_HEIGHT,
-                             GBA_WIDTH * sizeof(mColor), RSXKIT_RGB565) != RSXKIT_OK) {
+        if (rsxkit_fb_upload(display_fb, rsx_upload_framebuffer, GBA_WIDTH, GBA_HEIGHT,
+                             GBA_WIDTH * sizeof(uint16_t), RSXKIT_RGB565) != RSXKIT_OK) {
             record("STAGE=RGB565_UPLOAD_FAILED\n");
             break;
         }

@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 jobs:
-  build-first-image:
+  build-audio:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,8 +75,8 @@ jobs:
           cp tests/mgba-audio/mgba_ps3_audio.elf .
           file mgba_ps3_audio.elf
           readelf -h mgba_ps3_audio.elf | tee audio-elf-header.txt
-          grep -q "ELF64" first-image-elf-header.txt
-          grep -q "PowerPC64" first-image-elf-header.txt
+          grep -q "ELF64" audio-elf-header.txt
+          grep -q "PowerPC64" audio-elf-header.txt
       - name: Package PPU audio test
         run: |
           set -euo pipefail
@@ -94,7 +94,7 @@ jobs:
             mgba_ps3_audio.self
             mgba_ps3_audio.pkg
             mgba_ps3_audio.gnpdrm.pkg
-            first-image-elf-header.txt
+            audio-elf-header.txt
             mgba-core-build.log
-            first-image-build.log
-            first-image-package.log
+            audio-build.log
+            audio-package.log

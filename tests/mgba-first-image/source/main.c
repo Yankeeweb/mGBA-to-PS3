@@ -219,7 +219,7 @@ int main(void) {
                   &log_fd, 0, 0) != 0)
         return 11;
 
-    record("MGBA-PS3-RSXKIT-LIVE\nSTAGE=MAIN_REACHED\n");
+    record("MGBA-PS3-RSXKIT-LIVE-DIAG\nSTAGE=MAIN_REACHED\n");
 
     make_video_config(&video_cfg, video_modes);
     {

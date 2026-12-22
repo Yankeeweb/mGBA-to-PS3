@@ -177,6 +177,8 @@ static void audio_post_buffer(struct mAVStream *stream, struct mAudioBuffer *buf
     }
 }
 
+static void audio_shutdown(void);
+
 static void audio_fill_block(u32 block_index) {
     float *destination = audio_port_data +
         block_index * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH;
@@ -231,7 +233,7 @@ static int audio_init_port(void) {
     memset(&params, 0, sizeof(params));
     result = audioInit();
     if (result != 0) {
-        record("STAGE=AUDIO_INIT_FAILED\\n");
+        record("STAGE=AUDIO_INIT_FAILED\n");
         return 1;
     }
     audio_initialized = 1;
@@ -241,7 +243,7 @@ static int audio_init_port(void) {
     params.level = 1.0f;
     result = audioPortOpen(&params, &audio_port);
     if (result != 0) {
-        record("STAGE=AUDIO_PORT_OPEN_FAILED\\n");
+        record("STAGE=AUDIO_PORT_OPEN_FAILED\n");
         audio_shutdown();
         return 2;
     }
@@ -252,7 +254,7 @@ static int audio_init_port(void) {
         audio_config.readIndex == 0 ||
         audio_config.numBlocks != AUDIO_BLOCK_8 ||
         audio_config.channelCount != AUDIO_PORT_2CH) {
-        record("STAGE=AUDIO_PORT_CONFIG_INVALID\\n");
+        record("STAGE=AUDIO_PORT_CONFIG_INVALID\n");
         audio_shutdown();
         return 3;
     }
@@ -262,41 +264,41 @@ static int audio_init_port(void) {
 
     result = audioCreateNotifyEventQueue(&audio_event_queue, &audio_event_key);
     if (result != 0) {
-        record("STAGE=AUDIO_EVENT_QUEUE_CREATE_FAILED\\n");
+        record("STAGE=AUDIO_EVENT_QUEUE_CREATE_FAILED\n");
         audio_shutdown();
         return 4;
     }
     audio_event_queue_created = 1;
     result = audioSetNotifyEventQueue(audio_event_key);
     if (result != 0) {
-        record("STAGE=AUDIO_EVENT_QUEUE_ATTACH_FAILED\\n");
+        record("STAGE=AUDIO_EVENT_QUEUE_ATTACH_FAILED\n");
         audio_shutdown();
         return 5;
     }
     audio_event_queue_attached = 1;
     sysEventQueueDrain(audio_event_queue);
-    record("STAGE=AUDIO_EVENT_QUEUE_READY\\n");
+    record("STAGE=AUDIO_EVENT_QUEUE_READY\n");
 
     result = audioPortStart(audio_port);
     if (result != 0) {
-        record("STAGE=AUDIO_PORT_START_FAILED\\n");
+        record("STAGE=AUDIO_PORT_START_FAILED\n");
         audio_shutdown();
         return 6;
     }
     audio_started = 1;
-    record("STAGE=AUDIO_PORT_STARTED\\n");
+    record("STAGE=AUDIO_PORT_STARTED\n");
 
     audio_worker_running = 1;
     result = sysThreadCreate(&audio_thread, audio_worker, NULL, 100, 0x10000,
                              THREAD_JOINABLE, "mgba_audio_worker");
     if (result != 0) {
         audio_worker_running = 0;
-        record("STAGE=AUDIO_WORKER_CREATE_FAILED\\n");
+        record("STAGE=AUDIO_WORKER_CREATE_FAILED\n");
         audio_shutdown();
         return 7;
     }
     audio_worker_created = 1;
-    record("STAGE=AUDIO_WORKER_STARTED\\n");
+    record("STAGE=AUDIO_WORKER_STARTED\n");
     return 0;
 }
 
@@ -306,12 +308,12 @@ static void audio_shutdown(void) {
         audio_worker_running = 0;
         (void)sysThreadJoin(audio_thread, &thread_result);
         audio_worker_created = 0;
-        record("STAGE=AUDIO_WORKER_JOINED\\n");
+        record("STAGE=AUDIO_WORKER_JOINED\n");
     }
     if (audio_started) {
         (void)audioPortStop(audio_port);
         audio_started = 0;
-        record("STAGE=AUDIO_PORT_STOPPED\\n");
+        record("STAGE=AUDIO_PORT_STOPPED\n");
     }
     if (audio_event_queue_attached) {
         (void)audioRemoveNotifyEventQueue(audio_event_key);

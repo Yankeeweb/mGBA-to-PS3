@@ -8,8 +8,8 @@ on:
       - "tests/mgba-audio/**"
   pull_request:
     paths:
-      - ".github/workflows/mgba-first-image-ppu.yml"
-      - "tests/mgba-first-image/**"
+      - ".github/workflows/mgba-audio-ppu.yml"
+      - "tests/mgba-audio/**"
 permissions:
   contents: read
 jobs:
@@ -70,17 +70,17 @@ jobs:
       - name: Link PPU frontend
         run: |
           set -euxo pipefail
-          make -C tests/mgba-audio 2>&1 | tee first-image-build.log
+          make -C tests/mgba-audio 2>&1 | tee audio-build.log
           test -s tests/mgba-audio/mgba_ps3_audio.elf
-          cp tests/mgba-first-image/mgba_ps3_audio.elf .
-          file mgba_ps3_first_image.elf
-          readelf -h mgba_ps3_first_image.elf | tee first-image-elf-header.txt
+          cp tests/mgba-audio/mgba_ps3_audio.elf .
+          file mgba_ps3_audio.elf
+          readelf -h mgba_ps3_audio.elf | tee audio-elf-header.txt
           grep -q "ELF64" first-image-elf-header.txt
           grep -q "PowerPC64" first-image-elf-header.txt
-      - name: Package PPU first image test
+      - name: Package PPU audio test
         run: |
           set -euo pipefail
-          make -C tests/mgba-audio pkg 2>&1 | tee first-image-package.log
+          make -C tests/mgba-audio pkg 2>&1 | tee audio-package.log
           cp tests/mgba-audio/mgba_ps3_audio.self .
           cp tests/mgba-audio/mgba_ps3_audio.pkg .
           cp tests/mgba-audio/mgba_ps3_audio.gnpdrm.pkg .
@@ -90,10 +90,10 @@ jobs:
           name: mgba-ps3-audio
           if-no-files-found: error
           path: |
-            mgba_ps3_first_image.elf
-            mgba_ps3_first_image.self
-            mgba_ps3_first_image.pkg
-            mgba_ps3_first_image.gnpdrm.pkg
+            mgba_ps3_audio.elf
+            mgba_ps3_audio.self
+            mgba_ps3_audio.pkg
+            mgba_ps3_audio.gnpdrm.pkg
             first-image-elf-header.txt
             mgba-core-build.log
             first-image-build.log

@@ -133,20 +133,20 @@ static void convert_framebuffer_for_rsx(void) {
             mgba_rgb565_to_xrgb8888((uint16_t)framebuffer[i]);
 }
 
-static void fill_rgb565_diagnostic(void) {
-    /* mGBA-native RGB565 values; conversion yields XRGB8888. */
-    static const mColor bars[8] = {
-        0xFFFF, 0x07FF, 0xFFE0, 0x07E0,
-        0xF81F, 0x001F, 0xF800, 0x0000
+static void fill_xrgb8888_diagnostic(void) {
+    /* Known XRGB8888 values: bypass mGBA and RGB565 conversion entirely. */
+    static const uint32_t bars[8] = {
+        0x00FFFFFF, 0x00FF0000, 0x0000FF00, 0x000000FF,
+        0x00FFFF00, 0x0000FFFF, 0x00FF00FF, 0x00000000
     };
     for (uint32_t y = 0; y < GBA_HEIGHT; ++y) {
         for (uint32_t x = 0; x < GBA_WIDTH; ++x) {
             uint32_t bar = (x * 8u) / GBA_WIDTH;
-            mColor pixel = bars[bar];
+            uint32_t pixel = bars[bar];
             if (y >= 48 && y < 112 && x >= 48 && x < 192 &&
                 (((x / 4u) ^ (y / 4u)) & 1u))
-                pixel = 0x7BEF;
-            framebuffer[y * GBA_WIDTH + x] = pixel;
+                pixel = 0x007F7F7F;
+            rsx_upload_framebuffer[y * GBA_WIDTH + x] = pixel;
         }
     }
 }
@@ -359,17 +359,17 @@ int main(void) {
 
         if (frames_executed < 120) {
             if (frames_executed == 0) {
-                fill_rgb565_diagnostic();
-                record("STAGE=XRGB8888_DIAGNOSTIC_PATTERN_READY\n");
+                fill_xrgb8888_diagnostic();
+                record("STAGE=XRGB8888_DIRECT_PATTERN_READY\\n");
             }
         } else {
             core->setKeys(core, keys);
             core->runFrame(core);
             if (frames_executed == 120)
-                record("STAGE=FIRST_GAME_FRAME_RETURNED\n");
+                record("STAGE=FIRST_GAME_FRAME_RETURNED\\n");
+            convert_framebuffer_for_rsx();
         }
 
-        convert_framebuffer_for_rsx();
         rsxkit_frame_begin(0x000000);
         if (rsxkit_fb_upload(display_fb, rsx_upload_framebuffer, GBA_WIDTH, GBA_HEIGHT,
                              GBA_WIDTH * sizeof(uint32_t), RSXKIT_XRGB8888) != RSXKIT_OK) {

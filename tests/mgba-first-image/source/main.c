@@ -226,8 +226,8 @@ int main(void) {
         int rsx_init_result = rsxkit_init(&video_cfg);
         if (rsx_init_result != RSXKIT_OK) {
             char line[96];
-            (void)snprintf(line, sizeof(line), "RSXKIT_INIT_ERROR=%d\\n", rsx_init_result);
-            record("STAGE=RSXKIT_INIT_FAILED\\n");
+            (void)snprintf(line, sizeof(line), "RSXKIT_INIT_ERROR=%d\n", rsx_init_result);
+            record("STAGE=RSXKIT_INIT_FAILED\n");
             record(line);
             cleanup();
             return 12;

@@ -22,7 +22,7 @@
 _Static_assert(sizeof(mColor) == 2, "mGBA must use 16-bit RGB565 pixels");
 
 static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
-static uint16_t rsx_upload_framebuffer[GBA_WIDTH * GBA_HEIGHT];
+static uint32_t rsx_upload_framebuffer[GBA_WIDTH * GBA_HEIGHT];
 static struct mCore *core;
 static rsxkit_fb *display_fb;
 static s32 log_fd = -1;
@@ -113,24 +113,28 @@ static void make_video_config(rsxkit_config *cfg, int32_t modes[4]) {
 }
 
 /*
- * mGBA's COLOR_5_6_5 native layout has red in bits 0..4 and blue in
- * bits 11..15. RSXKit's RSXKIT_RGB565 texture expects red in the high
- * five bits. Keep source pixels in mGBA-native layout and convert once.
+ * Expand mGBA's native RGB565 pixels to the byte order documented by
+ * RSXKIT_XRGB8888: X, R, G, B. On the PS3's big-endian PPU, storing
+ * 0x00RRGGBB yields exactly those four bytes.
  */
-static uint16_t mgba_rgb565_to_rsx_rgb565(uint16_t pixel) {
-    return (uint16_t)(((pixel & 0x001Fu) << 11) |
-                      (pixel & 0x07E0u) |
-                      ((pixel & 0xF800u) >> 11));
+static uint32_t mgba_rgb565_to_xrgb8888(uint16_t pixel) {
+    uint32_t r5 = (pixel >> 11) & 0x1Fu;
+    uint32_t g6 = (pixel >> 5) & 0x3Fu;
+    uint32_t b5 = pixel & 0x1Fu;
+    uint32_t r8 = (r5 << 3) | (r5 >> 2);
+    uint32_t g8 = (g6 << 2) | (g6 >> 4);
+    uint32_t b8 = (b5 << 3) | (b5 >> 2);
+    return (r8 << 16) | (g8 << 8) | b8;
 }
 
 static void convert_framebuffer_for_rsx(void) {
     for (uint32_t i = 0; i < GBA_WIDTH * GBA_HEIGHT; ++i)
         rsx_upload_framebuffer[i] =
-            mgba_rgb565_to_rsx_rgb565((uint16_t)framebuffer[i]);
+            mgba_rgb565_to_xrgb8888((uint16_t)framebuffer[i]);
 }
 
 static void fill_rgb565_diagnostic(void) {
-    /* mGBA-native BGR565 values; conversion yields standard RGB565. */
+    /* mGBA-native RGB565 values; conversion yields XRGB8888. */
     static const mColor bars[8] = {
         0xFFFF, 0x07FF, 0xFFE0, 0x07E0,
         0xF81F, 0x001F, 0xF800, 0x0000
@@ -356,7 +360,7 @@ int main(void) {
         if (frames_executed < 120) {
             if (frames_executed == 0) {
                 fill_rgb565_diagnostic();
-                record("STAGE=RGB565_DIAGNOSTIC_PATTERN_READY\n");
+                record("STAGE=XRGB8888_DIAGNOSTIC_PATTERN_READY\n");
             }
         } else {
             core->setKeys(core, keys);
@@ -368,19 +372,19 @@ int main(void) {
         convert_framebuffer_for_rsx();
         rsxkit_frame_begin(0x000000);
         if (rsxkit_fb_upload(display_fb, rsx_upload_framebuffer, GBA_WIDTH, GBA_HEIGHT,
-                             GBA_WIDTH * sizeof(uint16_t), RSXKIT_RGB565) != RSXKIT_OK) {
-            record("STAGE=RGB565_UPLOAD_FAILED\n");
+                             GBA_WIDTH * sizeof(uint32_t), RSXKIT_XRGB8888) != RSXKIT_OK) {
+            record("STAGE=XRGB8888_UPLOAD_FAILED\n");
             break;
         }
         if (frames_executed == 0)
-            record("STAGE=RGB565_UPLOAD_OK\n");
+            record("STAGE=XRGB8888_UPLOAD_OK\n");
 
         rsxkit_fb_draw(display_fb, &view, NULL);
         rsxkit_frame_end();
 
         ++frames_executed;
         if (frames_executed == 1)
-            record("STAGE=RGB565_DIAGNOSTIC_PATTERN_PRESENTED\n");
+            record("STAGE=XRGB8888_DIAGNOSTIC_PATTERN_PRESENTED\n");
         if (frames_executed == 120)
             record("STAGE=DIAGNOSTIC_PATTERN_COMPLETE\n");
         if ((frames_executed % FRAME_LOG_INTERVAL) == 0)

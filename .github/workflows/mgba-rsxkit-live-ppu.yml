@@ -1,4 +1,5 @@
 name: mGBA PS3 RSXKit live integration
+# Test 04: direct XRGB8888 bars isolate RSXKit from mGBA color conversion.
 on:
   workflow_dispatch:
   push:

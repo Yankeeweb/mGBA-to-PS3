@@ -1,4 +1,6 @@
 #include <mgba/core/core.h>
+#include <mgba-util/audio-buffer.h>
+#include <audio/audio.h>
 #include <mgba/internal/gba/input.h>
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
@@ -15,7 +17,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_first_image.txt"
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_pad_test.txt"
 #define HOST_SIZE (16 * 1024 * 1024)
 #define COMMAND_SIZE 0x80000
 #define BUFFER_COUNT 2
@@ -24,6 +26,10 @@
 #define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"
 #define GBA_WIDTH 240
 #define GBA_HEIGHT 160
+#define PS3_AUDIO_RATE 48000
+#define AUDIO_CORE_BUFFER 512
+#define AUDIO_QUEUE_FRAMES 16384
+#define AUDIO_SCRATCH_FRAMES 4096
 static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
 static struct mCore *core;
 static int rom_loaded;
@@ -37,6 +43,30 @@ static uint32_t depth_pitch;
 static uint32_t width, height;
 static volatile int running = 1;
 static int pad_initialized;
+/* PS3 audio port: 48 kHz, stereo, float32, 256-frame blocks. */
+static audioPortConfig audio_config;
+static u32 audio_port;
+static u32 audio_write_index;
+static float *audio_port_data;
+static int audio_initialized;
+static int audio_port_open;
+static int audio_started;
+static struct mAVStream av_stream;
+static int16_t audio_scratch[AUDIO_SCRATCH_FRAMES * 2];
+static int16_t audio_queue[AUDIO_QUEUE_FRAMES * 2];
+static size_t audio_queue_read;
+static size_t audio_queue_write;
+static size_t audio_queue_count;
+static uint32_t audio_source_rate = 32768;
+static uint64_t audio_source_index;
+static uint64_t audio_next_output_num;
+static int audio_have_previous;
+static int16_t audio_previous_left;
+static int16_t audio_previous_right;
+static uint32_t audio_queue_dropped;
+static uint32_t audio_underrun_frames;
+static uint32_t audio_samples_queued;
+
 static uint32_t frames_presented;
 static struct {
     uint32_t *ptr;
@@ -56,6 +86,168 @@ static void log_number(const char *key, uint32_t value) {
     (void)snprintf(line, sizeof(line), "%s=%u\n", key, value);
     record(line);
 }
+
+static void audio_queue_push(int16_t left, int16_t right) {
+    if (audio_queue_count == AUDIO_QUEUE_FRAMES) {
+        audio_queue_read = (audio_queue_read + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
+        --audio_queue_count;
+        ++audio_queue_dropped;
+    }
+    audio_queue[audio_queue_write * 2u] = left;
+    audio_queue[audio_queue_write * 2u + 1u] = right;
+    audio_queue_write = (audio_queue_write + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
+    ++audio_queue_count;
+    ++audio_samples_queued;
+}
+
+static void audio_resampler_reset(void) {
+    audio_source_index = 0;
+    audio_next_output_num = audio_source_rate;
+    audio_have_previous = 0;
+}
+
+static void audio_resample_sample(int16_t left, int16_t right) {
+    uint64_t lower, upper;
+    if (!audio_source_rate) return;
+    if (!audio_have_previous) {
+        audio_previous_left = left;
+        audio_previous_right = right;
+        audio_have_previous = 1;
+        audio_queue_push(left, right);
+        return;
+    }
+
+    lower = audio_source_index * (uint64_t) PS3_AUDIO_RATE;
+    upper = (audio_source_index + 1u) * (uint64_t) PS3_AUDIO_RATE;
+    while (audio_next_output_num <= upper) {
+        uint64_t fraction = audio_next_output_num - lower;
+        int32_t out_left = audio_previous_left +
+            (int32_t)(((int64_t)(left - audio_previous_left) * (int64_t)fraction) / PS3_AUDIO_RATE);
+        int32_t out_right = audio_previous_right +
+            (int32_t)(((int64_t)(right - audio_previous_right) * (int64_t)fraction) / PS3_AUDIO_RATE);
+        audio_queue_push((int16_t)out_left, (int16_t)out_right);
+        audio_next_output_num += audio_source_rate;
+    }
+    audio_previous_left = left;
+    audio_previous_right = right;
+    ++audio_source_index;
+}
+
+static void audio_rate_changed(struct mAVStream *stream, unsigned rate) {
+    (void)stream;
+    if (rate) {
+        audio_source_rate = rate;
+        audio_resampler_reset();
+    }
+}
+
+static void audio_post_buffer(struct mAVStream *stream, struct mAudioBuffer *buffer) {
+    size_t available, produced, i;
+    (void)stream;
+    available = mAudioBufferAvailable(buffer);
+    if (available > AUDIO_SCRATCH_FRAMES) available = AUDIO_SCRATCH_FRAMES;
+    if (!available) return;
+    produced = mAudioBufferRead(buffer, audio_scratch, available);
+    for (i = 0; i < produced; ++i) {
+        audio_resample_sample(audio_scratch[i * 2u], audio_scratch[i * 2u + 1u]);
+    }
+}
+
+static int audio_init_port(void) {
+    audioPortParam params;
+    int result;
+    memset(&params, 0, sizeof(params));
+    result = audioInit();
+    if (result != 0) {
+        record("STAGE=AUDIO_INIT_FAILED\n");
+        return 1;
+    }
+    audio_initialized = 1;
+    params.numChannels = AUDIO_PORT_2CH;
+    params.numBlocks = AUDIO_BLOCK_8;
+    params.attrib = 0;
+    params.level = 1.0f;
+    result = audioPortOpen(&params, &audio_port);
+    if (result != 0) {
+        record("STAGE=AUDIO_PORT_OPEN_FAILED\n");
+        return 2;
+    }
+    audio_port_open = 1;
+    memset(&audio_config, 0, sizeof(audio_config));
+    result = audioGetPortConfig(audio_port, &audio_config);
+    if (result != 0 || audio_config.audioDataStart == 0 ||
+        audio_config.numBlocks != AUDIO_BLOCK_8 ||
+        audio_config.channelCount != AUDIO_PORT_2CH) {
+        record("STAGE=AUDIO_PORT_CONFIG_INVALID\n");
+        return 3;
+    }
+    audio_port_data = (float *)(uintptr_t)audio_config.audioDataStart;
+    memset(audio_port_data, 0,
+           AUDIO_BLOCK_8 * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH * sizeof(float));
+    audio_write_index = (audio_config.readIndex + 1u) % AUDIO_BLOCK_8;
+    result = audioPortStart(audio_port);
+    if (result != 0) {
+        record("STAGE=AUDIO_PORT_START_FAILED\n");
+        return 4;
+    }
+    audio_started = 1;
+    record("STAGE=AUDIO_PORT_STARTED\n");
+    return 0;
+}
+
+static void audio_fill_block(u32 block_index) {
+    float *destination = audio_port_data +
+        block_index * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH;
+    unsigned i;
+    for (i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) {
+        int16_t left = 0, right = 0;
+        if (audio_queue_count) {
+            left = audio_queue[audio_queue_read * 2u];
+            right = audio_queue[audio_queue_read * 2u + 1u];
+            audio_queue_read = (audio_queue_read + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
+            --audio_queue_count;
+        } else {
+            ++audio_underrun_frames;
+        }
+        destination[i * 2u] = (float)left / 32768.0f;
+        destination[i * 2u + 1u] = (float)right / 32768.0f;
+    }
+}
+
+static void audio_pump(void) {
+    u32 read_index;
+    if (!audio_started) return;
+    if (audioGetPortConfig(audio_port, &audio_config) != 0) {
+        record("STAGE=AUDIO_PORT_CONFIG_READ_FAILED\n");
+        return;
+    }
+    read_index = audio_config.readIndex;
+    if (read_index >= AUDIO_BLOCK_8) return;
+    while (audio_write_index != read_index) {
+        audio_fill_block(audio_write_index);
+        audio_write_index = (audio_write_index + 1u) % AUDIO_BLOCK_8;
+    }
+}
+
+static void audio_shutdown(void) {
+    if (audio_started) {
+        (void)audioPortStop(audio_port);
+        audio_started = 0;
+        record("STAGE=AUDIO_PORT_STOPPED\n");
+    }
+    if (audio_port_open) {
+        (void)audioPortClose(audio_port);
+        audio_port_open = 0;
+    }
+    if (audio_initialized) {
+        (void)audioQuit();
+        audio_initialized = 0;
+    }
+    log_number("AUDIO_SAMPLES_QUEUED", audio_samples_queued);
+    log_number("AUDIO_QUEUE_DROPPED", audio_queue_dropped);
+    log_number("AUDIO_UNDERRUN_FRAMES", audio_underrun_frames);
+}
+
 
 static void sysutil_callback(u64 status, u64 param, void *userdata) {
     (void)param;
@@ -117,6 +309,17 @@ static int init_core(void) {
     mCoreInitConfig(core, "ps3");
     if (!core->init(core)) { record("STAGE=CORE_INIT_FAILED\n"); core = NULL; return 1; }
     record("STAGE=CORE_INIT_OK\n");
+    if (audio_started) {
+        memset(&av_stream, 0, sizeof(av_stream));
+        av_stream.audioRateChanged = audio_rate_changed;
+        av_stream.postAudioBuffer = audio_post_buffer;
+        core->setAVStream(core, &av_stream);
+        core->setAudioBufferSize(core, AUDIO_CORE_BUFFER);
+        audio_source_rate = core->audioSampleRate(core);
+        audio_resampler_reset();
+        log_number("AUDIO_SOURCE_RATE", audio_source_rate);
+        record("STAGE=MGBA_AUDIO_CALLBACKS_CONNECTED\n");
+    }
     rom = VFileOpenFD(ROM_PATH, O_RDONLY);
     if (!rom) { record("STAGE=ROM_OPEN_FAILED\n"); return 1; }
     if (!core->isROM(rom)) { record("STAGE=ROM_INVALID\n"); rom->close(rom); return 1; }
@@ -209,6 +412,7 @@ static int wait_flip(void) {
 
 static void cleanup(void) {
     uint32_t i;
+    audio_shutdown();
     if (core) {
         if (rom_loaded) core->unloadROM(core);
         core->deinit(core);
@@ -256,7 +460,7 @@ int main(void) {
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
     if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
-    record("MGBA-PS3-FIRST-IMAGE\nSTAGE=MAIN_REACHED\n");
+    record("MGBA-PS3-AUDIO-PAD\nSTAGE=MAIN_REACHED\n");
 
     host_addr = memalign(1024 * 1024, HOST_SIZE);
     if (!host_addr) { record("STAGE=HOST_ALLOC_FAILED\n"); cleanup(); return 12; }
@@ -273,6 +477,9 @@ int main(void) {
     }
     gcmResetFlipStatus();
 
+    if (audio_init_port() != 0) {
+        record("STAGE=AUDIO_UNAVAILABLE_CONTINUE_SILENT\n");
+    }
     if (init_core() != 0) { cleanup(); return 18; }
     for (i = 0; i < BUFFER_COUNT; ++i) {
         if (make_buffer(i) != 0) {
@@ -303,7 +510,7 @@ int main(void) {
             for (i = 0; i < MAX_PADS; ++i) {
                 if (padinfo.status[i]) {
                     if (ioPadGetData(i, &paddata) == 0) {
-                        /* L3 + R3 is the emulator exit chord; Cross remains GBA A. */
+                        /* Start + Select is the emulator exit chord; Cross remains GBA A. */
                         if (paddata.BTN_START && paddata.BTN_SELECT) running = 0;
                         if (paddata.BTN_CROSS)    keys |= 1u << GBA_KEY_A;
                         if (paddata.BTN_CIRCLE)   keys |= 1u << GBA_KEY_B;
@@ -324,6 +531,7 @@ int main(void) {
         core->setKeys(core, keys);
         if (wait_flip() != 0) break;
         core->runFrame(core);
+        audio_pump();
         if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
         draw_frame(buffers[current].ptr, frame);
         if (flip_buffer(buffers[current].id) != 0) break;

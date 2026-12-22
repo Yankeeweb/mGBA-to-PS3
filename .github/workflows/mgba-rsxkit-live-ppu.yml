@@ -7,6 +7,7 @@ on:
       - ".github/workflows/mgba-rsxkit-live-ppu.yml"
       - "tests/mgba-first-image/**"
       - "patches/rsxkit-preserve-video.py"
+      - "patches/rsxkit-format-pitch.py"
 permissions:
   contents: read
 jobs:
@@ -105,6 +106,7 @@ jobs:
               p.write_text(s)
           PY
           python3 patches/rsxkit-preserve-video.py
+          python3 patches/rsxkit-format-pitch.py
           test -x "$PS3DEV/bin/rsx-cgc"
           ln -sf "$PS3DEV/bin/rsx-cgc" "$PS3DEV/bin/cgcomp"
           command -v cgcomp

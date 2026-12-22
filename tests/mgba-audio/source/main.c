@@ -16,7 +16,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_first_image.txt"
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_test.txt"
 #define HOST_SIZE (16 * 1024 * 1024)
 #define COMMAND_SIZE 0x80000
 #define BUFFER_COUNT 2
@@ -185,7 +185,7 @@ static int audio_init_port(void) {
     }
     audio_port_data = (float *)(uintptr_t)audio_config.audioDataStart;
     memset(audio_port_data, 0, audio_config.portSize);
-    audio_write_index = 1;
+    audio_write_index = (audio_config.readIndex + 1u) % AUDIO_BLOCK_8;
     result = audioPortStart(audio_port);
     if (result != 0) {
         record("STAGE=AUDIO_PORT_START_FAILED\n");
@@ -460,7 +460,7 @@ int main(void) {
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
     if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
-    record("MGBA-PS3-FIRST-IMAGE\nSTAGE=MAIN_REACHED\n");
+    record("MGBA-PS3-AUDIO-TEST\nSTAGE=MAIN_REACHED\n");
 
     host_addr = memalign(1024 * 1024, HOST_SIZE);
     if (!host_addr) { record("STAGE=HOST_ALLOC_FAILED\n"); cleanup(); return 12; }

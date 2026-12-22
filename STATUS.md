@@ -97,3 +97,18 @@ Todavía no hay un emulador jugable completo. Se ejecutó un solo fotograma y se
 ## Registro de pruebas
 
 Cada prueba debe incluir fecha, commit, toolchain, plataforma, firmware/HEN, configuración, ROM/hash si corresponde, resultado y log.
+
+ 
+## Addendum — 2026-12-22: RSXKit hardware result and live integration
+
+This addendum supersedes earlier statements in this file that described the standalone RSXKit RGB565 presentation test as still awaiting physical validation.
+
+- The user confirmed the standalone RSXKit RGB565 test showed its pattern, retained the XMB's existing resolution, and returned normally to the XMB on the PS3 HEN console.
+- This validates the standalone RSXKit presentation path and the preserve-video behavior. It does not yet validate mGBA pixels presented through RSXKit.
+- New integration branch: `integration/mgba-rsxkit-live`.
+- The integration frontend uses mGBA's native 240×160 RGB565 framebuffer as the source for `rsxkit_fb_upload(..., RSXKIT_RGB565)`; the previous CPU expansion to XRGB8888 is removed from this candidate.
+- The existing DualShock 3 mapping (Cross=A, Circle=B, D-pad, Select/Start, L1=L, R1=R; Start+Select exits) is retained from the controller-input branch. Do not describe controls as unimplemented. Hardware validation of the mapping in this RSXKit-integrated build remains pending.
+- The integration workflow builds the pinned mGBA core, pinned RSXKit v0.1.0 with the active-video-mode preservation patch, and the combined PPU frontend. CI result and artifact must be checked before delivering a PKG.
+- No integrated PKG has yet been physically tested. Required next proof: visible game image, stable continuous frames, working existing controls, and clean return to XMB without a resolution change.
+
+Current integration log: `/dev_hdd0/tmp/mgba_ps3_first_image.txt`.

@@ -112,3 +112,13 @@ This addendum supersedes earlier statements in this file that described the stan
 - No integrated PKG has yet been physically tested. Required next proof: visible game image, stable continuous frames, working existing controls, and clean return to XMB without a resolution change.
 
 Current integration log: `/dev_hdd0/tmp/mgba_ps3_first_image.txt`.
+
+
+## Addendum — 2026-12-22: XRGB8888 isolation experiment (Test 04)
+
+- Branch: `experiment/rsxkit-xrgb8888-isolation`.
+- CI run 51099500955 succeeded and produced artifact ID 17563812808 from commit `63703cd8f83cc0b20dc671ae707b7fd9d13a0fe7`. ELF is ELF64 PowerPC64 big-endian; mGBA core, RSXKit, link and package stages all completed. One non-fatal const-qualifier warning appears in mGBA commandline.c.
+- Important provenance limit: that artifact predates the later direct-XRGB8888 diagnostic-buffer edits. Do not present it as the final direct-pattern test package or ask the user to install it as such.
+- Current branch source writes known XRGB8888 bars directly into the upload buffer for 120 display frames, bypassing mGBA and RGB565 conversion; it then runs FFTA and converts mGBA RGB565 to XRGB8888. The log stage is `STAGE=XRGB8888_DIRECT_PATTERN_PRESENTED`.
+- Latest source commit: `e784f9b1d7f7ccb8fdda56444d241c3a186aeec5`. No CI run/artifact for this latest source commit has been confirmed yet. Rebuild latest branch before physical testing.
+- This is an experiment to isolate the XRGB8888 upload/draw path; it does not supersede the earlier successful standalone RSXKit RGB565 hardware test or prove integrated video correctness.

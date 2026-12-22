@@ -384,7 +384,7 @@ int main(void) {
 
         ++frames_executed;
         if (frames_executed == 1)
-            record("STAGE=XRGB8888_DIAGNOSTIC_PATTERN_PRESENTED\n");
+            record("STAGE=XRGB8888_DIRECT_PATTERN_PRESENTED\n");
         if (frames_executed == 120)
             record("STAGE=DIAGNOSTIC_PATTERN_COMPLETE\n");
         if ((frames_executed % FRAME_LOG_INTERVAL) == 0)

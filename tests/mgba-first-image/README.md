@@ -1,10 +1,10 @@
-# mGBA + RSXKit live integration (build candidate)
+# mGBA + RSXKit live integration — Final Fantasy Tactics Advance test ROM
 
-This branch joins the already validated mGBA GBA core path with the standalone RSXKit RGB565 presentation path.
+This branch joins the already validated mGBA GBA core path with the standalone RSXKit RGB565 presentation path. The user's actual hardware test ROM is **Final Fantasy Tactics Advance (FFTA)**. The path below is only its configured filename; it does not imply that the ROM is Pokémon or another title.
 
 ## What this candidate does
 
-- Initializes the pinned mGBA GBA core and loads `/dev_hdd0/ROMS/mgba_test.gba`.
+- Initializes the pinned mGBA GBA core and loads `/dev_hdd0/ROMS/mgba_test.gba` (the file contains the user's FFTA ROM).
 - Runs the emulated GBA frame loop continuously.
 - Sends mGBA's native 240×160 RGB565 framebuffer directly to `rsxkit_fb_upload`; no CPU RGB565-to-XRGB8888 expansion is performed in the frontend.
 - Applies a local RSXKit patch that gives the uploaded texture a row pitch aligned to its actual format (RGB565: 512 bytes for 240 pixels), while reserving enough memory for the library's maximum 32-bit format.
@@ -60,9 +60,9 @@ Important log stages:
 - `STAGE=CORE_INIT_OK`
 - `STAGE=ROM_LOAD_OK`
 - `STAGE=PAD_INIT_OK`
-- `STAGE=FIRST_FRAME_RETURNED`
+- `STAGE=FIRST_GAME_FRAME_RETURNED`
 - `STAGE=RGB565_UPLOAD_OK`
-- `STAGE=FIRST_FRAME_PRESENTED`
+- `STAGE=RGB565_DIAGNOSTIC_PATTERN_PRESENTED`
 - `STAGE=LOOP_EXITED`
 - `STAGE=RSXKIT_SHUTDOWN_OK`
 

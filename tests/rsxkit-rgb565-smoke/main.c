@@ -85,6 +85,19 @@ static void make_video_config(rsxkit_config *cfg, int32_t modes[4])
     cfg->num_modes = n;
 }
 
+static void log_video(const char *stage)
+{
+    videoState st;
+    videoConfiguration cfg;
+    if (videoGetState(VIDEO_PRIMARY, 0, &st) == 0)
+        printf("VIDEO_%s state=%u resolution=%u aspect=%u scan=%u refresh=%u color=%u\n",
+            stage, st.state, st.displayMode.resolution, st.displayMode.aspect,
+            st.displayMode.scanMode, st.displayMode.refreshRates, st.colorSpace);
+    if (videoGetConfiguration(VIDEO_PRIMARY, &cfg, NULL) == 0)
+        printf("VIDEO_%s_CONFIG resolution=%u format=%u aspect=%u pitch=%u\n",
+            stage, cfg.resolution, cfg.format, cfg.aspect, cfg.pitch);
+}
+
 int main(void)
 {
     padInfo info;
@@ -104,6 +117,7 @@ int main(void)
     }
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, sysutil_cb, NULL);
 
+    log_video("BEFORE");
     make_video_config(&video_cfg, video_modes);
     int rc = rsxkit_init(&video_cfg);
     if (rc != RSXKIT_OK) {
@@ -112,6 +126,7 @@ int main(void)
         return 2;
     }
 
+    log_video("AFTER");
     const rsxkit_screen *screen = rsxkit_screen_info();
     if (screen)
         printf("VIDEO_SELECTED=%ux%u\n", screen->width, screen->height);

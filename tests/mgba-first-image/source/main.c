@@ -67,8 +67,11 @@ static void make_video_config(rsxkit_config *cfg, int32_t modes[4]) {
     cfg->cmd_size = 0x80000;
     cfg->host_size = 16u * 1024u * 1024u;
 
-    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0 &&
-        state.state == VIDEO_STATE_ENABLED) {
+    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0) {
+        log_number("VIDEO_STATE_RAW", state.state);
+    }
+    /* The validated PSL1GHT videoTest path on this PS3 reports active as raw 0. */
+    if (videoGetState(VIDEO_PRIMARY, 0, &state) == 0 && state.state == 0) {
         int32_t active = state.displayMode.resolution;
         if (active == VIDEO_RESOLUTION_720 || active == VIDEO_RESOLUTION_1080 ||
             active == VIDEO_RESOLUTION_480 || active == VIDEO_RESOLUTION_576) {

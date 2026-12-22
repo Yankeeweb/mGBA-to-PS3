@@ -3,6 +3,7 @@
 #include <sys/thread.h>
 #include <sys/systime.h>
 #include <lv2/sysfs.h>
+#include <sysmodule/sysmodule.h>
 #include <malloc.h>
 #include <math.h>
 #include <stdint.h>
@@ -103,8 +104,11 @@ int main(void) {
     u64 thread_result = 0;
     char line[128];
 
+    s32 module_result = sysModuleLoad(SYSMODULE_FS);
+    if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE)
+        return 1;
     if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC,
-                  &log_fd, 0, 0) != 0) return 1;
+                  &log_fd, 0, 0) != 0) return 2;
     log_line("MGBA-AUDIO-PS3-TONE-DIAG-V1\nSTAGE=MAIN_REACHED\n");
 
     memset(&params, 0, sizeof(params));

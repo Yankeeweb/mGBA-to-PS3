@@ -1,3 +1,4 @@
+# Rebuild after V1 filesystem-module initialization fix.
 name: mGBA PS3 audio tone diagnostic V1
 on:
   workflow_dispatch:

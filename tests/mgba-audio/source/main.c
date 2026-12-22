@@ -1,0 +1,524 @@
+#include <mgba/core/core.h>
+#include <mgba-util/audio-buffer.h>
+#include <audio/audio.h>
+#include <mgba-util/vfs.h>
+#include <fcntl.h>
+#include <lv2/sysfs.h>
+#include <sysmodule/sysmodule.h>
+#include <sysutil/video.h>
+#include <sysutil/sysutil.h>
+#include <io/pad.h>
+#include <rsx/rsx.h>
+#include <malloc.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_test.txt"
+#define HOST_SIZE (16 * 1024 * 1024)
+#define COMMAND_SIZE 0x80000
+#define BUFFER_COUNT 2
+#define LABEL_INDEX 255
+#define WAIT_TIMEOUT_US 5000000
+#define MAX_FRAMES 600
+#define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"
+#define GBA_WIDTH 240
+#define GBA_HEIGHT 160
+#define PS3_AUDIO_RATE 48000
+#define AUDIO_CORE_BUFFER 512
+#define AUDIO_QUEUE_FRAMES 16384
+#define AUDIO_SCRATCH_FRAMES 4096
+static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
+static struct mCore *core;
+static int rom_loaded;
+
+static s32 log_fd = -1;
+static gcmContextData *context;
+static void *host_addr;
+static uint32_t *depth_buffer;
+static uint32_t depth_offset;
+static uint32_t depth_pitch;
+static uint32_t width, height;
+static volatile int running = 1;
+static int pad_initialized;
+
+/* PS3 audio port: 48 kHz, stereo, float32, 256-frame blocks. */
+static audioPortConfig audio_config;
+static u32 audio_port;
+static u32 audio_write_index;
+static float *audio_port_data;
+static int audio_initialized;
+static int audio_port_open;
+static int audio_started;
+static struct mAVStream av_stream;
+static int16_t audio_scratch[AUDIO_SCRATCH_FRAMES * 2];
+static int16_t audio_queue[AUDIO_QUEUE_FRAMES * 2];
+static size_t audio_queue_read;
+static size_t audio_queue_write;
+static size_t audio_queue_count;
+static uint32_t audio_source_rate = 32768;
+static uint64_t audio_source_index;
+static uint64_t audio_next_output_num;
+static int audio_have_previous;
+static int16_t audio_previous_left;
+static int16_t audio_previous_right;
+static uint32_t audio_queue_dropped;
+static uint32_t audio_underrun_frames;
+static uint32_t audio_samples_queued;
+static uint32_t frames_presented;
+static struct {
+    uint32_t *ptr;
+    uint32_t offset;
+    uint32_t id;
+} buffers[BUFFER_COUNT];
+
+static void record(const char *s) {
+    u64 written = 0, len = 0;
+    const char *p = s;
+    while (*p++) ++len;
+    if (log_fd >= 0) (void)sysFsWrite(log_fd, s, len, &written);
+}
+
+static void log_number(const char *key, uint32_t value) {
+    char line[96];
+    (void)snprintf(line, sizeof(line), "%s=%u\n", key, value);
+    record(line);
+}
+
+
+static void audio_queue_push(int16_t left, int16_t right) {
+    if (audio_queue_count == AUDIO_QUEUE_FRAMES) {
+        audio_queue_read = (audio_queue_read + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
+        --audio_queue_count;
+        ++audio_queue_dropped;
+    }
+    audio_queue[audio_queue_write * 2u] = left;
+    audio_queue[audio_queue_write * 2u + 1u] = right;
+    audio_queue_write = (audio_queue_write + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
+    ++audio_queue_count;
+    ++audio_samples_queued;
+}
+
+static void audio_resampler_reset(void) {
+    audio_source_index = 0;
+    audio_next_output_num = audio_source_rate;
+    audio_have_previous = 0;
+}
+
+static void audio_resample_sample(int16_t left, int16_t right) {
+    uint64_t lower, upper;
+    if (!audio_source_rate) return;
+    if (!audio_have_previous) {
+        audio_previous_left = left;
+        audio_previous_right = right;
+        audio_have_previous = 1;
+        audio_queue_push(left, right);
+        return;
+    }
+
+    lower = audio_source_index * (uint64_t) PS3_AUDIO_RATE;
+    upper = (audio_source_index + 1u) * (uint64_t) PS3_AUDIO_RATE;
+    while (audio_next_output_num <= upper) {
+        uint64_t fraction = audio_next_output_num - lower;
+        int32_t out_left = audio_previous_left +
+            (int32_t)(((int64_t)(left - audio_previous_left) * (int64_t)fraction) / PS3_AUDIO_RATE);
+        int32_t out_right = audio_previous_right +
+            (int32_t)(((int64_t)(right - audio_previous_right) * (int64_t)fraction) / PS3_AUDIO_RATE);
+        audio_queue_push((int16_t)out_left, (int16_t)out_right);
+        audio_next_output_num += audio_source_rate;
+    }
+    audio_previous_left = left;
+    audio_previous_right = right;
+    ++audio_source_index;
+}
+
+static void audio_rate_changed(struct mAVStream *stream, unsigned rate) {
+    (void)stream;
+    if (rate) {
+        audio_source_rate = rate;
+        audio_resampler_reset();
+    }
+}
+
+static void audio_post_buffer(struct mAVStream *stream, struct mAudioBuffer *buffer) {
+    size_t available, produced, i;
+    (void)stream;
+    available = mAudioBufferAvailable(buffer);
+    if (available > AUDIO_SCRATCH_FRAMES) available = AUDIO_SCRATCH_FRAMES;
+    if (!available) return;
+    produced = mAudioBufferRead(buffer, audio_scratch, available);
+    for (i = 0; i < produced; ++i) {
+        audio_resample_sample(audio_scratch[i * 2u], audio_scratch[i * 2u + 1u]);
+    }
+}
+
+static int audio_init_port(void) {
+    audioPortParam params;
+    int result;
+    memset(&params, 0, sizeof(params));
+    result = audioInit();
+    if (result != 0) {
+        record("STAGE=AUDIO_INIT_FAILED\n");
+        return 1;
+    }
+    audio_initialized = 1;
+    params.numChannels = AUDIO_PORT_2CH;
+    params.numBlocks = AUDIO_BLOCK_8;
+    params.attrib = 0;
+    params.level = 1.0f;
+    result = audioPortOpen(&params, &audio_port);
+    if (result != 0) {
+        record("STAGE=AUDIO_PORT_OPEN_FAILED\n");
+        return 2;
+    }
+    audio_port_open = 1;
+    memset(&audio_config, 0, sizeof(audio_config));
+    result = audioGetPortConfig(audio_port, &audio_config);
+    if (result != 0 || audio_config.audioDataStart == 0 ||
+        audio_config.numBlocks != AUDIO_BLOCK_8 ||
+        audio_config.channelCount != AUDIO_PORT_2CH) {
+        record("STAGE=AUDIO_PORT_CONFIG_INVALID\n");
+        return 3;
+    }
+    audio_port_data = (float *)(uintptr_t)audio_config.audioDataStart;
+    memset(audio_port_data, 0,
+           AUDIO_BLOCK_8 * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH * sizeof(float));
+    audio_write_index = (audio_config.readIndex + 1u) % AUDIO_BLOCK_8;
+    result = audioPortStart(audio_port);
+    if (result != 0) {
+        record("STAGE=AUDIO_PORT_START_FAILED\n");
+        return 4;
+    }
+    audio_started = 1;
+    record("STAGE=AUDIO_PORT_STARTED\n");
+    return 0;
+}
+
+static void audio_fill_block(u32 block_index) {
+    float *destination = audio_port_data +
+        block_index * AUDIO_BLOCK_SAMPLES * AUDIO_PORT_2CH;
+    unsigned i;
+    for (i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) {
+        int16_t left = 0, right = 0;
+        if (audio_queue_count) {
+            left = audio_queue[audio_queue_read * 2u];
+            right = audio_queue[audio_queue_read * 2u + 1u];
+            audio_queue_read = (audio_queue_read + 1u) & (AUDIO_QUEUE_FRAMES - 1u);
+            --audio_queue_count;
+        } else {
+            ++audio_underrun_frames;
+        }
+        destination[i * 2u] = (float)left / 32768.0f;
+        destination[i * 2u + 1u] = (float)right / 32768.0f;
+    }
+}
+
+static void audio_pump(void) {
+    u32 read_index;
+    if (!audio_started) return;
+    if (audioGetPortConfig(audio_port, &audio_config) != 0) {
+        record("STAGE=AUDIO_PORT_CONFIG_READ_FAILED\n");
+        return;
+    }
+    read_index = audio_config.readIndex;
+    if (read_index >= AUDIO_BLOCK_8) return;
+    while (audio_write_index != read_index) {
+        audio_fill_block(audio_write_index);
+        audio_write_index = (audio_write_index + 1u) % AUDIO_BLOCK_8;
+    }
+}
+
+static void audio_shutdown(void) {
+    if (audio_started) {
+        (void)audioPortStop(audio_port);
+        audio_started = 0;
+        record("STAGE=AUDIO_PORT_STOPPED\n");
+    }
+    if (audio_port_open) {
+        (void)audioPortClose(audio_port);
+        audio_port_open = 0;
+    }
+    if (audio_initialized) {
+        (void)audioQuit();
+        audio_initialized = 0;
+    }
+    log_number("AUDIO_SAMPLES_QUEUED", audio_samples_queued);
+    log_number("AUDIO_QUEUE_DROPPED", audio_queue_dropped);
+    log_number("AUDIO_UNDERRUN_FRAMES", audio_underrun_frames);
+}
+
+static void sysutil_callback(u64 status, u64 param, void *userdata) {
+    (void)param;
+    (void)userdata;
+    if (status == SYSUTIL_EXIT_GAME) running = 0;
+}
+
+static int wait_rsx_idle(void) {
+    const uint32_t first = 1, finish = 2;
+    uint32_t elapsed = 0;
+    rsxSetWriteBackendLabel(context, LABEL_INDEX, first);
+    rsxSetWaitLabel(context, LABEL_INDEX, first);
+    rsxSetWriteBackendLabel(context, LABEL_INDEX, finish);
+    rsxFlushBuffer(context);
+    while (*(volatile uint32_t *)gcmGetLabelAddress(LABEL_INDEX) != finish) {
+        if (elapsed >= WAIT_TIMEOUT_US) {
+            record("STAGE=RSX_IDLE_TIMEOUT\n");
+            return 1;
+        }
+        usleep(30);
+        elapsed += 30;
+    }
+    record("STAGE=RSX_IDLE_OK\n");
+    return 0;
+}
+
+/* RGB565 mGBA pixels -> XRGB8888, nearest-neighbour integer scale.
+ * Center 1440x960 at 1080p; smaller modes use the largest fitting integer scale.
+ */
+static void draw_frame(uint32_t *ptr, uint32_t frame) {
+    uint32_t x, y, scale = width / GBA_WIDTH;
+    uint32_t sy = height / GBA_HEIGHT, ox, oy;
+    (void)frame;
+    if (sy < scale) scale = sy;
+    if (!scale) return;
+    ox = (width - GBA_WIDTH * scale) / 2;
+    oy = (height - GBA_HEIGHT * scale) / 2;
+    for (y = 0; y < height; ++y) {
+        uint32_t *row = (uint32_t *)((uint8_t *)ptr + y * depth_pitch);
+        for (x = 0; x < width; ++x) {
+            uint32_t c = 0;
+            if (x >= ox && x < ox + GBA_WIDTH * scale &&
+                y >= oy && y < oy + GBA_HEIGHT * scale) {
+                uint32_t v = framebuffer[((y - oy) / scale) * GBA_WIDTH + (x - ox) / scale];
+                uint32_t r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
+                c = (((r << 3) | (r >> 2)) << 16) |
+                    (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+            }
+            row[x] = c;
+        }
+    }
+}
+
+static int init_core(void) {
+    struct VFile *rom;
+    unsigned w = 0, h = 0;
+    core = mCoreCreate(mPLATFORM_GBA);
+    if (!core) { record("STAGE=CORE_CREATE_FAILED\n"); return 1; }
+    mCoreInitConfig(core, "ps3");
+    if (!core->init(core)) { record("STAGE=CORE_INIT_FAILED\n"); core = NULL; return 1; }
+    record("STAGE=CORE_INIT_OK\n");
+    if (audio_started) {
+        memset(&av_stream, 0, sizeof(av_stream));
+        av_stream.audioRateChanged = audio_rate_changed;
+        av_stream.postAudioBuffer = audio_post_buffer;
+        core->setAVStream(core, &av_stream);
+        core->setAudioBufferSize(core, AUDIO_CORE_BUFFER);
+        audio_source_rate = core->audioSampleRate(core);
+        audio_resampler_reset();
+        log_number("AUDIO_SOURCE_RATE", audio_source_rate);
+        record("STAGE=MGBA_AUDIO_CALLBACKS_CONNECTED\n");
+    }
+    rom = VFileOpenFD(ROM_PATH, O_RDONLY);
+    if (!rom) { record("STAGE=ROM_OPEN_FAILED\n"); return 1; }
+    if (!core->isROM(rom)) { record("STAGE=ROM_INVALID\n"); rom->close(rom); return 1; }
+    if (!core->loadROM(core, rom)) { record("STAGE=ROM_LOAD_FAILED\n"); rom->close(rom); return 1; }
+    rom_loaded = 1;
+    record("STAGE=ROM_LOAD_OK\n");
+    core->baseVideoSize(core, &w, &h);
+    if (w != GBA_WIDTH || h != GBA_HEIGHT) { record("STAGE=VIDEO_SIZE_UNEXPECTED\n"); return 1; }
+    core->setVideoBuffer(core, framebuffer, GBA_WIDTH);
+    core->reset(core);
+    record("STAGE=CORE_RESET_OK\n");
+    return 0;
+}
+
+static int init_video(void) {
+    videoState state;
+    videoResolution res;
+    videoConfiguration config;
+    if (videoGetState(VIDEO_PRIMARY, 0, &state) != 0) {
+        record("STAGE=VIDEO_STATE_FAILED\n");
+        return 1;
+    }
+    if (state.state != 0) {
+        record("STAGE=VIDEO_STATE_REJECTED_BY_UPSTREAM_CHECK\n");
+        return 2;
+    }
+    if (videoGetResolution(state.displayMode.resolution, &res) != 0) {
+        record("STAGE=VIDEO_RESOLUTION_FAILED\n");
+        return 3;
+    }
+    memset(&config, 0, sizeof(config));
+    config.resolution = state.displayMode.resolution;
+    config.format = VIDEO_BUFFER_FORMAT_XRGB;
+    config.pitch = (uint32_t)res.width * sizeof(uint32_t);
+    config.aspect = state.displayMode.aspect;
+    if (wait_rsx_idle() != 0) return 4;
+    if (videoConfigure(VIDEO_PRIMARY, &config, NULL, 0) != 0) {
+        record("STAGE=VIDEO_CONFIGURE_FAILED\n");
+        return 5;
+    }
+    if (videoGetState(VIDEO_PRIMARY, 0, &state) != 0) {
+        record("STAGE=VIDEO_STATE_READBACK_FAILED\n");
+        return 6;
+    }
+    width = res.width;
+    height = res.height;
+    depth_pitch = config.pitch;
+    log_number("VIDEO_WIDTH", width);
+    log_number("VIDEO_HEIGHT", height);
+    log_number("VIDEO_PITCH", depth_pitch);
+    record("STAGE=VIDEO_CONFIGURED\n");
+    return 0;
+}
+
+static int make_buffer(uint32_t id) {
+    uint32_t bytes = height * depth_pitch;
+    buffers[id].ptr = (uint32_t *)rsxMemalign(64, bytes);
+    if (!buffers[id].ptr) return 1;
+    if (rsxAddressToOffset(buffers[id].ptr, &buffers[id].offset) != 0) return 2;
+    if (gcmSetDisplayBuffer(id, buffers[id].offset, depth_pitch, width, height) != 0) return 3;
+    buffers[id].id = id;
+    draw_frame(buffers[id].ptr, 0);
+    return 0;
+}
+
+static int flip_buffer(uint32_t id) {
+    if (gcmSetFlip(context, id) != 0) {
+        record("STAGE=FLIP_SUBMIT_FAILED\n");
+        return 1;
+    }
+    rsxFlushBuffer(context);
+    gcmSetWaitFlip(context);
+    ++frames_presented;
+    return 0;
+}
+
+static int wait_flip(void) {
+    uint32_t elapsed = 0;
+    while (gcmGetFlipStatus() != 0) {
+        if (elapsed >= WAIT_TIMEOUT_US) {
+            record("STAGE=FLIP_WAIT_TIMEOUT\n");
+            return 1;
+        }
+        usleep(200);
+        elapsed += 200;
+    }
+    gcmResetFlipStatus();
+    return 0;
+}
+
+static void cleanup(void) {
+    uint32_t i;
+    if (core) {
+        if (rom_loaded) core->unloadROM(core);
+        core->deinit(core);
+        core = NULL;
+        record("STAGE=CORE_DEINIT_OK\n");
+    }
+    if (context) {
+        (void)wait_flip();
+    }
+    /* Matches upstream videoTest teardown: release display allocations, then RSX. */
+    for (i = 0; i < BUFFER_COUNT; ++i) {
+        if (buffers[i].ptr) {
+            rsxFree(buffers[i].ptr);
+            buffers[i].ptr = NULL;
+        }
+    }
+    if (depth_buffer) {
+        rsxFree(depth_buffer);
+        depth_buffer = NULL;
+    }
+    if (context) {
+        rsxFinish(context, 1);
+        context = NULL;
+        record("STAGE=RSX_FINISH_OK\n");
+    }
+    if (host_addr) {
+        free(host_addr);
+        host_addr = NULL;
+    }
+    audio_shutdown();
+    if (pad_initialized) {
+        ioPadEnd();
+        pad_initialized = 0;
+    }
+    log_number("FRAMES_SUBMITTED", frames_presented);
+    if (log_fd >= 0) {
+        (void)sysFsClose(log_fd);
+        log_fd = -1;
+    }
+}
+
+int main(void) {
+    padInfo padinfo;
+    padData paddata;
+    uint32_t i, current = 0, frame = 0;
+    s32 module_result = sysModuleLoad(SYSMODULE_FS);
+    if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
+    if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
+    record("MGBA-PS3-AUDIO-TEST\nSTAGE=MAIN_REACHED\n");
+
+    host_addr = memalign(1024 * 1024, HOST_SIZE);
+    if (!host_addr) { record("STAGE=HOST_ALLOC_FAILED\n"); cleanup(); return 12; }
+    rsxInit(&context, COMMAND_SIZE, HOST_SIZE, host_addr);
+    if (!context) { record("STAGE=RSX_INIT_FAILED\n"); cleanup(); return 13; }
+    record("STAGE=RSX_INIT_OK\n");
+
+    if (init_video() != 0) { cleanup(); return 14; }
+    gcmSetFlipMode(GCM_FLIP_VSYNC);
+    depth_pitch = width * sizeof(uint32_t);
+    depth_buffer = (uint32_t *)rsxMemalign(64, (height * depth_pitch) * 2u);
+    if (!depth_buffer || rsxAddressToOffset(depth_buffer, &depth_offset) != 0) {
+        record("STAGE=DEPTH_BUFFER_SETUP_FAILED\n"); cleanup(); return 15;
+    }
+    gcmResetFlipStatus();
+
+    if (audio_init_port() != 0) {
+        record("STAGE=AUDIO_UNAVAILABLE_CONTINUE_SILENT\n");
+    }
+    if (init_core() != 0) { cleanup(); return 18; }
+    for (i = 0; i < BUFFER_COUNT; ++i) {
+        if (make_buffer(i) != 0) {
+            record("STAGE=DISPLAY_BUFFER_SETUP_FAILED\n"); cleanup(); return 16;
+        }
+    }
+    record("STAGE=DISPLAY_BUFFERS_OK\n");
+
+    ioPadInit(7);
+    pad_initialized = 1;
+    sysUtilRegisterCallback(0, sysutil_callback, NULL);
+
+    /* Same first-buffer convention and continuous two-buffer loop as PSL1GHT videoTest. */
+    if (flip_buffer(BUFFER_COUNT - 1) != 0) { cleanup(); return 17; }
+    record("STAGE=FIRST_FLIP_SUBMITTED\n");
+
+    running = 1;
+    while (running && frame < MAX_FRAMES) {
+        sysUtilCheckCallback();
+        if (ioPadGetInfo(&padinfo) == 0) {
+            for (i = 0; i < MAX_PADS; ++i) {
+                if (padinfo.status[i]) {
+                    if (ioPadGetData(i, &paddata) == 0 && paddata.BTN_CROSS)
+                        running = 0;
+                    break;
+                }
+            }
+        }
+        if (wait_flip() != 0) break;
+        core->runFrame(core);
+        audio_pump();
+        if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
+        draw_frame(buffers[current].ptr, frame);
+        if (flip_buffer(buffers[current].id) != 0) break;
+        current ^= 1u;
+        ++frame;
+    }
+    if (frame >= MAX_FRAMES) record("STAGE=AUTO_TIMEOUT_EXIT\n");
+    else record("STAGE=EXIT_REQUESTED\n");
+    cleanup();
+    return 0;
+}

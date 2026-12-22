@@ -111,6 +111,23 @@ static void make_video_config(rsxkit_config *cfg, int32_t modes[4]) {
     cfg->num_modes = n;
 }
 
+static void fill_rgb565_diagnostic(void) {
+    static const mColor bars[8] = {
+        0xFFFF, 0xFFE0, 0x07FF, 0x07E0,
+        0xF81F, 0xF800, 0x001F, 0x0000
+    };
+    for (uint32_t y = 0; y < GBA_HEIGHT; ++y) {
+        for (uint32_t x = 0; x < GBA_WIDTH; ++x) {
+            uint32_t bar = (x * 8u) / GBA_WIDTH;
+            mColor pixel = bars[bar];
+            if (y >= 48 && y < 112 && x >= 48 && x < 192 &&
+                (((x / 4u) ^ (y / 4u)) & 1u))
+                pixel = 0x7BEF;
+            framebuffer[y * GBA_WIDTH + x] = pixel;
+        }
+    }
+}
+
 static int init_core(void) {
     struct VFile *rom;
     unsigned width = 0, height = 0;
@@ -317,10 +334,17 @@ int main(void) {
         if (!running)
             break;
 
-        core->setKeys(core, keys);
-        core->runFrame(core);
-        if (frames_executed == 0)
-            record("STAGE=FIRST_FRAME_RETURNED\n");
+        if (frames_executed < 120) {
+            if (frames_executed == 0) {
+                fill_rgb565_diagnostic();
+                record("STAGE=RGB565_DIAGNOSTIC_PATTERN_READY\n");
+            }
+        } else {
+            core->setKeys(core, keys);
+            core->runFrame(core);
+            if (frames_executed == 120)
+                record("STAGE=FIRST_GAME_FRAME_RETURNED\n");
+        }
 
         rsxkit_frame_begin(0x000000);
         if (rsxkit_fb_upload(display_fb, framebuffer, GBA_WIDTH, GBA_HEIGHT,
@@ -336,7 +360,9 @@ int main(void) {
 
         ++frames_executed;
         if (frames_executed == 1)
-            record("STAGE=FIRST_FRAME_PRESENTED\n");
+            record("STAGE=RGB565_DIAGNOSTIC_PATTERN_PRESENTED\n");
+        if (frames_executed == 120)
+            record("STAGE=DIAGNOSTIC_PATTERN_COMPLETE\n");
         if ((frames_executed % FRAME_LOG_INTERVAL) == 0)
             log_number("FRAMES_EXECUTED", (uint32_t)frames_executed);
     }

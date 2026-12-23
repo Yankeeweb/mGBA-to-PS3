@@ -503,29 +503,43 @@ static int wait_rsx_idle(void) {
     return 0;
 }
 
-/* RGB565 mGBA pixels -> XRGB8888, nearest-neighbour integer scale.
- * Center 1440x960 at 1080p; smaller modes use the largest fitting integer scale.
- */
+/* Fast software fallback: expand each GBA source row once, then copy it
+ * vertically. The letterbox area is cleared once when each RSX buffer is
+ * allocated, so the frame loop never scans the full 1080p surface. */
+#define MAX_INTEGER_SCALE 16u
+static uint32_t rgb565_to_xrgb8888(uint16_t v) {
+    uint32_t r = (v >> 11) & 31u;
+    uint32_t g = (v >> 5) & 63u;
+    uint32_t b = v & 31u;
+    return (((r << 3) | (r >> 2)) << 16) |
+           (((g << 2) | (g >> 4)) << 8) |
+           ((b << 3) | (b >> 2));
+}
+
 static void draw_frame(uint32_t *ptr, uint32_t frame) {
-    uint32_t x, y, scale = width / GBA_WIDTH;
+    uint32_t x, y, dy, scale = width / GBA_WIDTH;
     uint32_t sy = height / GBA_HEIGHT, ox, oy;
+    uint32_t scaled_row[GBA_WIDTH * MAX_INTEGER_SCALE];
     (void)frame;
     if (sy < scale) scale = sy;
-    if (!scale) return;
-    ox = (width - GBA_WIDTH * scale) / 2;
-    oy = (height - GBA_HEIGHT * scale) / 2;
-    for (y = 0; y < height; ++y) {
-        uint32_t *row = (uint32_t *)((uint8_t *)ptr + y * depth_pitch);
-        for (x = 0; x < width; ++x) {
-            uint32_t c = 0;
-            if (x >= ox && x < ox + GBA_WIDTH * scale &&
-                y >= oy && y < oy + GBA_HEIGHT * scale) {
-                uint32_t v = framebuffer[((y - oy) / scale) * GBA_WIDTH + (x - ox) / scale];
-                uint32_t r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
-                c = (((r << 3) | (r >> 2)) << 16) |
-                    (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
-            }
-            row[x] = c;
+    if (!scale || scale > MAX_INTEGER_SCALE) return;
+    ox = (width - GBA_WIDTH * scale) / 2u;
+    oy = (height - GBA_HEIGHT * scale) / 2u;
+
+    for (y = 0; y < GBA_HEIGHT; ++y) {
+        const mColor *source = &framebuffer[y * GBA_WIDTH];
+        uint32_t *out = scaled_row;
+        for (x = 0; x < GBA_WIDTH; ++x) {
+            uint32_t color = rgb565_to_xrgb8888((uint16_t)source[x]);
+            uint32_t repeat;
+            for (repeat = 0; repeat < scale; ++repeat)
+                *out++ = color;
+        }
+        for (dy = 0; dy < scale; ++dy) {
+            uint32_t *destination = (uint32_t *)((uint8_t *)ptr +
+                (oy + y * scale + dy) * depth_pitch) + ox;
+            memcpy(destination, scaled_row,
+                   GBA_WIDTH * scale * sizeof(uint32_t));
         }
     }
 }
@@ -610,6 +624,8 @@ static int make_buffer(uint32_t id) {
     if (rsxAddressToOffset(buffers[id].ptr, &buffers[id].offset) != 0) return 2;
     if (gcmSetDisplayBuffer(id, buffers[id].offset, depth_pitch, width, height) != 0) return 3;
     buffers[id].id = id;
+    /* Initialize the fixed-mode letterbox once; frame draws touch only the GBA image. */
+    memset(buffers[id].ptr, 0, (size_t)height * depth_pitch);
     draw_frame(buffers[id].ptr, 0);
     return 0;
 }

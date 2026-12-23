@@ -73,9 +73,12 @@ static struct mAVStream av_stream;
 static int16_t audio_scratch[AUDIO_SCRATCH_FRAMES * 2];
 static int16_t audio_queue[AUDIO_QUEUE_FRAMES * 2];
 static uint32_t audio_source_rate = 32768;
+#ifdef MGBA_AUDIO_FAST
+static uint32_t audio_resample_phase;
+#else
 static uint64_t audio_source_index;
 static uint64_t audio_next_output_num;
-static uint32_t audio_resample_phase;
+#endif
 static uint64_t perf_audio_callback_us;
 static uint32_t audio_callback_calls;
 static int audio_have_previous;
@@ -198,9 +201,12 @@ static int audio_queue_pop(int16_t *left, int16_t *right) {
 }
 
 static void audio_resampler_reset(void) {
+#ifdef MGBA_AUDIO_FAST
+    audio_resample_phase = audio_source_rate;
+#else
     audio_source_index = 0;
     audio_next_output_num = audio_source_rate;
-    audio_resample_phase = audio_source_rate;
+#endif
     audio_have_previous = 0;
 }
 

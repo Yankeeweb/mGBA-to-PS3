@@ -1,8 +1,8 @@
-name: mGBA PS3 audio + controller integration test
+name: mGBA PS3 audio resampler A/B tests
 on:
   workflow_dispatch:
   push:
-    branches: [ feature/audio-gba-pad-integration ]
+    branches: [ experiment/audio-resampler-ab-2026-12-23 ]
     paths:
       - ".github/workflows/mgba-audio-pad-ppu.yml"
       - "tests/mgba-first-image/**"
@@ -67,27 +67,36 @@ jobs:
           cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
           cmake --build mgba-build --parallel 2 2>&1 | tee mgba-core-build.log
           test -s mgba-build/libmgba.a
-      - name: Link PPU frontend
+      - name: Build baseline audio package (original 64-bit resampler)
         run: |
           set -euxo pipefail
-          make -C tests/mgba-first-image 2>&1 | tee audio-pad-build.log
-          test -s tests/mgba-first-image/mgba_ps3_audio_pad.elf
-          cp tests/mgba-first-image/mgba_ps3_audio_pad.elf .
-          file mgba_ps3_audio_pad.elf
-          readelf -h mgba_ps3_audio_pad.elf | tee audio-pad-elf-header.txt
-          grep -q "ELF64" audio-pad-elf-header.txt
-          grep -q "PowerPC64" audio-pad-elf-header.txt
-      - name: Package PPU audio test
+          make -C tests/mgba-first-image clean TARGET=mgba_ps3_audio_baseline
+          make -C tests/mgba-first-image pkg TARGET=mgba_ps3_audio_baseline APPID=MGBA00010 "TITLE=mGBA PS3 Audio Baseline" 2>&1 | tee audio-baseline-build.log
+          cp tests/mgba-first-image/mgba_ps3_audio_baseline.elf .
+          cp tests/mgba-first-image/mgba_ps3_audio_baseline.self .
+          cp tests/mgba-first-image/mgba_ps3_audio_baseline.pkg .
+          cp tests/mgba-first-image/mgba_ps3_audio_baseline.gnpdrm.pkg .
+          file mgba_ps3_audio_baseline.elf
+          readelf -h mgba_ps3_audio_baseline.elf | tee audio-baseline-elf-header.txt
+          grep -q "ELF64" audio-baseline-elf-header.txt
+          grep -q "PowerPC64" audio-baseline-elf-header.txt
+      - name: Build optimized fixed-point audio package
         run: |
-          set -euo pipefail
-          make -C tests/mgba-first-image pkg 2>&1 | tee audio-pad-package.log
-          cp tests/mgba-first-image/mgba_ps3_audio_pad.self .
-          cp tests/mgba-first-image/mgba_ps3_audio_pad.pkg .
-          cp tests/mgba-first-image/mgba_ps3_audio_pad.gnpdrm.pkg .
-      - name: Upload test artifacts
+          set -euxo pipefail
+          make -C tests/mgba-first-image clean TARGET=mgba_ps3_audio_fast
+          make -C tests/mgba-first-image pkg TARGET=mgba_ps3_audio_fast APPID=MGBA00011 "TITLE=mGBA PS3 Audio Fast" EXTRA_CFLAGS=-DMGBA_AUDIO_FAST 2>&1 | tee audio-fast-build.log
+          cp tests/mgba-first-image/mgba_ps3_audio_fast.elf .
+          cp tests/mgba-first-image/mgba_ps3_audio_fast.self .
+          cp tests/mgba-first-image/mgba_ps3_audio_fast.pkg .
+          cp tests/mgba-first-image/mgba_ps3_audio_fast.gnpdrm.pkg .
+          file mgba_ps3_audio_fast.elf
+          readelf -h mgba_ps3_audio_fast.elf | tee audio-fast-elf-header.txt
+          grep -q "ELF64" audio-fast-elf-header.txt
+          grep -q "PowerPC64" audio-fast-elf-header.txt
+      - name: Upload A/B test artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mgba-ps3-audio-pad
+          name: mgba-ps3-audio-resampler-ab
           if-no-files-found: error
           path: |
             mgba_ps3_audio_pad.elf

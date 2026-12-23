@@ -717,7 +717,6 @@ int main(void) {
         phase_start = perf_now_us();
         core->runFrame(core);
         perf_add(&perf_core, perf_now_us() - phase_start);
-        if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\\n");
         phase_start = perf_now_us();
         if (wait_flip() != 0) break;
         perf_add(&perf_wait_flip, perf_now_us() - phase_start);

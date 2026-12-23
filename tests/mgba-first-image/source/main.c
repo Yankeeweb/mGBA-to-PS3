@@ -79,6 +79,23 @@ static uint32_t audio_events_received;
 static uint32_t audio_blocks_written;
 static uint32_t audio_late_blocks;
 static uint64_t perf_audio_fill_us;
+static uint64_t perf_audio_worker_total_us;
+static uint64_t perf_audio_worker_max_us;
+static uint64_t perf_audio_worker_events;
+static uint64_t perf_audio_callback_total_us;
+static uint64_t perf_audio_callback_max_us;
+static uint64_t perf_audio_callback_calls;
+static uint64_t perf_audio_queue_level_total;
+static uint64_t perf_audio_queue_level_samples;
+static uint32_t perf_audio_queue_level_min = AUDIO_QUEUE_FRAMES;
+static uint32_t perf_audio_queue_level_max;
+static uint64_t perf_prev_audio_callback_total_us;
+static uint64_t perf_prev_audio_callback_calls;
+static uint64_t perf_prev_audio_worker_total_us;
+static uint64_t perf_prev_audio_worker_events;
+static uint64_t perf_prev_audio_queue_level_total;
+static uint64_t perf_prev_audio_queue_level_samples;
+static uint32_t perf_prev_audio_underrun_frames;
 
 static void record(const char *s);
 
@@ -130,6 +147,37 @@ static void perf_log_window(void) {
     perf_log_metric("DRAW", &perf_draw, perf_window_frames);
     perf_log_metric("FLIP_SUBMIT", &perf_flip_submit, perf_window_frames);
     perf_log_metric("FRAME_TOTAL", &perf_frame, perf_window_frames);
+    {
+        uint64_t cb_us = perf_audio_callback_total_us - perf_prev_audio_callback_total_us;
+        uint64_t cb_calls = perf_audio_callback_calls - perf_prev_audio_callback_calls;
+        uint64_t worker_us = perf_audio_worker_total_us - perf_prev_audio_worker_total_us;
+        uint64_t worker_events = perf_audio_worker_events - perf_prev_audio_worker_events;
+        uint64_t queue_us = perf_audio_queue_level_total - perf_prev_audio_queue_level_total;
+        uint64_t queue_samples = perf_audio_queue_level_samples - perf_prev_audio_queue_level_samples;
+        log_u64("PERF_AUDIO_CALLBACK_CALLS", cb_calls);
+        if (cb_calls) log_u64("PERF_AUDIO_CALLBACK_AVG_US", cb_us / cb_calls);
+        log_u64("PERF_AUDIO_CALLBACK_MAX_US", perf_audio_callback_max_us);
+        log_u64("PERF_AUDIO_WORKER_EVENTS", worker_events);
+        if (worker_events) log_u64("PERF_AUDIO_WORKER_AVG_US", worker_us / worker_events);
+        log_u64("PERF_AUDIO_WORKER_MAX_US", perf_audio_worker_max_us);
+        if (queue_samples) log_u64("PERF_AUDIO_QUEUE_AVG_FRAMES", queue_us / queue_samples);
+        log_u64("PERF_AUDIO_QUEUE_MIN_FRAMES",
+                perf_audio_queue_level_min == AUDIO_QUEUE_FRAMES ? 0 : perf_audio_queue_level_min);
+        log_u64("PERF_AUDIO_QUEUE_MAX_FRAMES", perf_audio_queue_level_max);
+        log_u64("PERF_AUDIO_UNDERRUN_FRAMES",
+                (uint64_t)(audio_underrun_frames - perf_prev_audio_underrun_frames));
+        perf_prev_audio_callback_total_us = perf_audio_callback_total_us;
+        perf_prev_audio_callback_calls = perf_audio_callback_calls;
+        perf_prev_audio_worker_total_us = perf_audio_worker_total_us;
+        perf_prev_audio_worker_events = perf_audio_worker_events;
+        perf_prev_audio_queue_level_total = perf_audio_queue_level_total;
+        perf_prev_audio_queue_level_samples = perf_audio_queue_level_samples;
+        perf_prev_audio_underrun_frames = audio_underrun_frames;
+        perf_audio_callback_max_us = 0;
+        perf_audio_worker_max_us = 0;
+        perf_audio_queue_level_min = AUDIO_QUEUE_FRAMES;
+        perf_audio_queue_level_max = 0;
+    }
     record("PERF_WINDOW_END\n");
     memset(&perf_input, 0, sizeof(perf_input));
     memset(&perf_wait_flip, 0, sizeof(perf_wait_flip));
@@ -230,14 +278,28 @@ static void audio_rate_changed(struct mAVStream *stream, unsigned rate) {
 }
 
 static void audio_post_buffer(struct mAVStream *stream, struct mAudioBuffer *buffer) {
-    size_t available, produced, i;
+    size_t available, produced = 0, i;
+    uint64_t callback_start = perf_now_us();
+    uint32_t queue_level;
     (void)stream;
     available = mAudioBufferAvailable(buffer);
     if (available > AUDIO_SCRATCH_FRAMES) available = AUDIO_SCRATCH_FRAMES;
-    if (!available) return;
-    produced = mAudioBufferRead(buffer, audio_scratch, available);
-    for (i = 0; i < produced; ++i) {
-        audio_resample_sample(audio_scratch[i * 2u], audio_scratch[i * 2u + 1u]);
+    if (available) {
+        produced = mAudioBufferRead(buffer, audio_scratch, available);
+        for (i = 0; i < produced; ++i) {
+            audio_resample_sample(audio_scratch[i * 2u], audio_scratch[i * 2u + 1u]);
+        }
+    }
+    queue_level = (uint32_t)(audio_queue_write - audio_queue_read);
+    perf_audio_queue_level_total += queue_level;
+    ++perf_audio_queue_level_samples;
+    if (queue_level < perf_audio_queue_level_min) perf_audio_queue_level_min = queue_level;
+    if (queue_level > perf_audio_queue_level_max) perf_audio_queue_level_max = queue_level;
+    {
+        uint64_t elapsed = perf_now_us() - callback_start;
+        perf_audio_callback_total_us += elapsed;
+        ++perf_audio_callback_calls;
+        if (elapsed > perf_audio_callback_max_us) perf_audio_callback_max_us = elapsed;
     }
 }
 
@@ -283,13 +345,21 @@ static void audio_worker(void *arg) {
             next_write = absolute_read + 1u;
         }
         {
-            uint64_t fill_start = perf_now_us();
+            uint64_t worker_start = perf_now_us();
+            uint64_t fill_start;
             while (next_write <= absolute_read + 4u && audio_worker_running) {
                 audio_fill_block((u32)(next_write % count));
                 ++next_write;
                 ++audio_blocks_written;
             }
-            perf_audio_fill_us += perf_now_us() - fill_start;
+            fill_start = perf_now_us();
+            perf_audio_fill_us += fill_start - worker_start;
+            {
+                uint64_t elapsed = fill_start - worker_start;
+                perf_audio_worker_total_us += elapsed;
+                ++perf_audio_worker_events;
+                if (elapsed > perf_audio_worker_max_us) perf_audio_worker_max_us = elapsed;
+            }
         }
     }
     sysThreadExit(0);
@@ -433,29 +503,43 @@ static int wait_rsx_idle(void) {
     return 0;
 }
 
-/* RGB565 mGBA pixels -> XRGB8888, nearest-neighbour integer scale.
- * Center 1440x960 at 1080p; smaller modes use the largest fitting integer scale.
- */
+/* Fast software fallback: expand each GBA source row once, then copy it
+ * vertically. The letterbox area is cleared once when each RSX buffer is
+ * allocated, so the frame loop never scans the full 1080p surface. */
+#define MAX_INTEGER_SCALE 16u
+static uint32_t rgb565_to_xrgb8888(uint16_t v) {
+    uint32_t r = (v >> 11) & 31u;
+    uint32_t g = (v >> 5) & 63u;
+    uint32_t b = v & 31u;
+    return (((r << 3) | (r >> 2)) << 16) |
+           (((g << 2) | (g >> 4)) << 8) |
+           ((b << 3) | (b >> 2));
+}
+
 static void draw_frame(uint32_t *ptr, uint32_t frame) {
-    uint32_t x, y, scale = width / GBA_WIDTH;
+    uint32_t x, y, dy, scale = width / GBA_WIDTH;
     uint32_t sy = height / GBA_HEIGHT, ox, oy;
+    uint32_t scaled_row[GBA_WIDTH * MAX_INTEGER_SCALE];
     (void)frame;
     if (sy < scale) scale = sy;
-    if (!scale) return;
-    ox = (width - GBA_WIDTH * scale) / 2;
-    oy = (height - GBA_HEIGHT * scale) / 2;
-    for (y = 0; y < height; ++y) {
-        uint32_t *row = (uint32_t *)((uint8_t *)ptr + y * depth_pitch);
-        for (x = 0; x < width; ++x) {
-            uint32_t c = 0;
-            if (x >= ox && x < ox + GBA_WIDTH * scale &&
-                y >= oy && y < oy + GBA_HEIGHT * scale) {
-                uint32_t v = framebuffer[((y - oy) / scale) * GBA_WIDTH + (x - ox) / scale];
-                uint32_t r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
-                c = (((r << 3) | (r >> 2)) << 16) |
-                    (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
-            }
-            row[x] = c;
+    if (!scale || scale > MAX_INTEGER_SCALE) return;
+    ox = (width - GBA_WIDTH * scale) / 2u;
+    oy = (height - GBA_HEIGHT * scale) / 2u;
+
+    for (y = 0; y < GBA_HEIGHT; ++y) {
+        const mColor *source = &framebuffer[y * GBA_WIDTH];
+        uint32_t *out = scaled_row;
+        for (x = 0; x < GBA_WIDTH; ++x) {
+            uint32_t color = rgb565_to_xrgb8888((uint16_t)source[x]);
+            uint32_t repeat;
+            for (repeat = 0; repeat < scale; ++repeat)
+                *out++ = color;
+        }
+        for (dy = 0; dy < scale; ++dy) {
+            uint32_t *destination = (uint32_t *)((uint8_t *)ptr +
+                (oy + y * scale + dy) * depth_pitch) + ox;
+            memcpy(destination, scaled_row,
+                   GBA_WIDTH * scale * sizeof(uint32_t));
         }
     }
 }
@@ -540,6 +624,8 @@ static int make_buffer(uint32_t id) {
     if (rsxAddressToOffset(buffers[id].ptr, &buffers[id].offset) != 0) return 2;
     if (gcmSetDisplayBuffer(id, buffers[id].offset, depth_pitch, width, height) != 0) return 3;
     buffers[id].id = id;
+    /* Initialize the fixed-mode letterbox once; frame draws touch only the GBA image. */
+    memset(buffers[id].ptr, 0, (size_t)height * depth_pitch);
     draw_frame(buffers[id].ptr, 0);
     return 0;
 }
@@ -692,12 +778,14 @@ int main(void) {
         if (!running) break;
         perf_add(&perf_input, perf_now_us() - frame_start);
         core->setKeys(core, keys);
-        phase_start = perf_now_us();
-        if (wait_flip() != 0) break;
-        perf_add(&perf_wait_flip, perf_now_us() - phase_start);
+        /* Run the GBA core while the previous RSX flip is pending. The
+         * wait remains before touching the next display buffer. */
         phase_start = perf_now_us();
         core->runFrame(core);
         perf_add(&perf_core, perf_now_us() - phase_start);
+        phase_start = perf_now_us();
+        if (wait_flip() != 0) break;
+        perf_add(&perf_wait_flip, perf_now_us() - phase_start);
         if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
         phase_start = perf_now_us();
         draw_frame(buffers[current].ptr, frame);

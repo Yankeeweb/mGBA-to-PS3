@@ -22,10 +22,10 @@
 
 #ifdef MGBA_AUDIO_DISABLED
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_test_B_sin_audio.txt"
-#define TEST_HEADER "MGBA-PS3-AB-TEST-B-AUDIO-OFF\\n"
+#define TEST_HEADER "MGBA-PS3-AB-TEST-B-AUDIO-OFF\n"
 #else
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_test_A_con_audio.txt"
-#define TEST_HEADER "MGBA-PS3-AB-TEST-A-AUDIO-ON\\n"
+#define TEST_HEADER "MGBA-PS3-AB-TEST-A-AUDIO-ON\n"
 #endif
 #define HOST_SIZE (16 * 1024 * 1024)
 #define COMMAND_SIZE 0x80000

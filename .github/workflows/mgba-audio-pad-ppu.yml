@@ -99,11 +99,16 @@ jobs:
           name: mgba-ps3-audio-resampler-ab
           if-no-files-found: error
           path: |
-            mgba_ps3_audio_pad.elf
-            mgba_ps3_audio_pad.self
-            mgba_ps3_audio_pad.pkg
-            mgba_ps3_audio_pad.gnpdrm.pkg
-            audio-pad-elf-header.txt
+            mgba_ps3_audio_baseline.elf
+            mgba_ps3_audio_baseline.self
+            mgba_ps3_audio_baseline.pkg
+            mgba_ps3_audio_baseline.gnpdrm.pkg
+            mgba_ps3_audio_fast.elf
+            mgba_ps3_audio_fast.self
+            mgba_ps3_audio_fast.pkg
+            mgba_ps3_audio_fast.gnpdrm.pkg
+            audio-baseline-elf-header.txt
+            audio-fast-elf-header.txt
             mgba-core-build.log
-            audio-pad-build.log
-            audio-pad-package.log
+            audio-baseline-build.log
+            audio-fast-build.log

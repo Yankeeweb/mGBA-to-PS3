@@ -70,31 +70,31 @@ jobs:
       - name: Link PPU frontend
         run: |
           set -euxo pipefail
-          make -C tests/mgba-first-image 2>&1 | tee first-image-build.log
-          test -s tests/mgba-first-image/mgba_ps3_first_image.elf
-          cp tests/mgba-first-image/mgba_ps3_first_image.elf .
-          file mgba_ps3_first_image.elf
-          readelf -h mgba_ps3_first_image.elf | tee first-image-elf-header.txt
-          grep -q "ELF64" first-image-elf-header.txt
-          grep -q "PowerPC64" first-image-elf-header.txt
+          make -C tests/mgba-first-image 2>&1 | tee audio-pad-build.log
+          test -s tests/mgba-first-image/mgba_ps3_audio_pad.elf
+          cp tests/mgba-first-image/mgba_ps3_audio_pad.elf .
+          file mgba_ps3_audio_pad.elf
+          readelf -h mgba_ps3_audio_pad.elf | tee audio-pad-elf-header.txt
+          grep -q "ELF64" audio-pad-elf-header.txt
+          grep -q "PowerPC64" audio-pad-elf-header.txt
       - name: Package PPU first image test
         run: |
           set -euo pipefail
-          make -C tests/mgba-first-image pkg 2>&1 | tee first-image-package.log
-          cp tests/mgba-first-image/mgba_ps3_first_image.self .
-          cp tests/mgba-first-image/mgba_ps3_first_image.pkg .
-          cp tests/mgba-first-image/mgba_ps3_first_image.gnpdrm.pkg .
+          make -C tests/mgba-first-image pkg 2>&1 | tee audio-pad-package.log
+          cp tests/mgba-first-image/mgba_ps3_audio_pad.self .
+          cp tests/mgba-first-image/mgba_ps3_audio_pad.pkg .
+          cp tests/mgba-first-image/mgba_ps3_audio_pad.gnpdrm.pkg .
       - name: Upload test artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mgba-ps3-first-image
+          name: mgba-ps3-audio-pad
           if-no-files-found: error
           path: |
-            mgba_ps3_first_image.elf
-            mgba_ps3_first_image.self
-            mgba_ps3_first_image.pkg
-            mgba_ps3_first_image.gnpdrm.pkg
-            first-image-elf-header.txt
+            mgba_ps3_audio_pad.elf
+            mgba_ps3_audio_pad.self
+            mgba_ps3_audio_pad.pkg
+            mgba_ps3_audio_pad.gnpdrm.pkg
+            audio-pad-elf-header.txt
             mgba-core-build.log
-            first-image-build.log
-            first-image-package.log
+            audio-pad-build.log
+            audio-pad-package.log

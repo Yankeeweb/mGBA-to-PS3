@@ -159,7 +159,7 @@ static void perf_log_window(void) {
         log_u64("PERF_AUDIO_CALLBACK_MAX_US", perf_audio_callback_max_us);
         log_u64("PERF_AUDIO_WORKER_EVENTS", worker_events);
         if (worker_events) log_u64("PERF_AUDIO_WORKER_AVG_US", worker_us / worker_events);
-        log_u64("PERF_AUDIO_WORKER_MAX_US_TOTAL", perf_audio_worker_max_us);
+        log_u64("PERF_AUDIO_WORKER_MAX_US", perf_audio_worker_max_us);
         if (queue_samples) log_u64("PERF_AUDIO_QUEUE_AVG_FRAMES", queue_us / queue_samples);
         log_u64("PERF_AUDIO_QUEUE_MIN_FRAMES",
                 perf_audio_queue_level_min == AUDIO_QUEUE_FRAMES ? 0 : perf_audio_queue_level_min);
@@ -174,6 +174,7 @@ static void perf_log_window(void) {
         perf_prev_audio_queue_level_samples = perf_audio_queue_level_samples;
         perf_prev_audio_underrun_frames = audio_underrun_frames;
         perf_audio_callback_max_us = 0;
+        perf_audio_worker_max_us = 0;
         perf_audio_queue_level_min = AUDIO_QUEUE_FRAMES;
         perf_audio_queue_level_max = 0;
     }

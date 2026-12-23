@@ -139,6 +139,8 @@ El documento JIT de ps3gba también describe una optimización GBA específica: 
 
 El changelog y la documentación de ps3gba declaran cuatro jugadores enlazados a 60 FPS con JIT y renderizador SPU. La propia documentación diferencia las mediciones de RPCS3 de las mediciones de hardware; solo las últimas son relevantes para validar el rendimiento real.
 
+La tabla de rendimiento de su documento JIT registra, para una partida, alrededor de 11,2 ms/frame con intérprete y 5,85 ms/frame con JIT; para cuatro jugadores, aproximadamente 9,3 ms por jugador y 60 FPS sostenidos. Son cifras del propio proyecto y de su configuración, no una comparación directa con nuestro frontend actual.
+
 Fuentes:
 - [SPU renderer PPU-side](https://github.com/Khoxle21/ps3gba/blob/main/source/spu_render.c)
 - [SPU renderer worker](https://github.com/Khoxle21/ps3gba/blob/main/spu/render.c)

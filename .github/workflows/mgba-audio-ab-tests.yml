@@ -1,6 +1,10 @@
 name: mGBA PS3 A-B audio cost tests
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/mgba-audio-ab-tests.yml"
+      - "tests/mgba-first-image/**"
   push:
     branches: [ experiment/audio-ab-renderer-baseline-v1 ]
     paths:

@@ -9,13 +9,13 @@ Both packages use the same mGBA core revision, RSX presentation loop, RGB565-to-
 | Package | Resampler | Runtime log |
 |---|---|---|
 | `mgba_ps3_audio_baseline.pkg` | Existing 64-bit timeline interpolation | `/dev_hdd0/tmp/mgba_ps3_audio_baseline_test.txt` |
-| `mgba_ps3_audio_fast.pkg` | 32-bit Q16 phase-accumulator interpolation | `/dev_hdd0/tmp/mgba_ps3_audio_fast_test.txt` |
+| `mgba_ps3_audio_fast.pkg` | 32-bit Q15 phase-accumulator interpolation | `/dev_hdd0/tmp/mgba_ps3_audio_fast_test.txt` |
 
 The GNPDRM variants have matching names with `.gnpdrm.pkg`.
 
 ## What changed in the optimized candidate
 
-The baseline computes a 64-bit source timeline and performs signed 64-bit division for every generated output sample. The candidate instead maintains a bounded phase accumulator and computes a Q16 interpolation fraction using a constant 32-bit divisor. It preserves linear interpolation and the 32,768 Hz to 48,000 Hz conversion target.
+The baseline computes a 64-bit source timeline and performs signed 64-bit division for every generated output sample. The candidate instead maintains a bounded phase accumulator and computes a Q15 interpolation fraction using a constant 32-bit divisor. It preserves linear interpolation and the 32,768 Hz to 48,000 Hz conversion target.
 
 Both versions record total time spent inside mGBA's audio callback and callback count. This is diagnostic overhead and should be interpreted alongside the frame timing, not alone.
 

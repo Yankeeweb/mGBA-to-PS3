@@ -711,12 +711,16 @@ int main(void) {
         if (!running) break;
         perf_add(&perf_input, perf_now_us() - frame_start);
         core->setKeys(core, keys);
-        phase_start = perf_now_us();
-        if (wait_flip() != 0) break;
-        perf_add(&perf_wait_flip, perf_now_us() - phase_start);
+        /* Run the GBA core while the previously submitted RSX flip is
+         * pending. The core writes only the main-memory GBA framebuffer;
+         * wait for the flip before touching the next RSX display buffer. */
         phase_start = perf_now_us();
         core->runFrame(core);
         perf_add(&perf_core, perf_now_us() - phase_start);
+        if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\\n");
+        phase_start = perf_now_us();
+        if (wait_flip() != 0) break;
+        perf_add(&perf_wait_flip, perf_now_us() - phase_start);
         if (frame == 0) record("STAGE=FIRST_FRAME_RETURNED\n");
         phase_start = perf_now_us();
         draw_frame(buffers[current].ptr, frame);

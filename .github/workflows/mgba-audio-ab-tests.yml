@@ -1,6 +1,7 @@
 name: mGBA PS3 A-B audio cost tests
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - ".github/workflows/mgba-audio-ab-tests.yml"

@@ -1,0 +1,105 @@
+name: mGBA PS3 A-B audio cost tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/mgba-audio-ab-tests.yml"
+      - "tests/mgba-first-image/**"
+  push:
+    branches: [ experiment/audio-ab-renderer-baseline-v1 ]
+    paths:
+      - ".github/workflows/mgba-audio-ab-tests.yml"
+      - "tests/mgba-first-image/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-audio-ab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev cmake
+      - name: Download pinned PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Checkout pinned mGBA and add FD VFS backend
+        run: |
+          git clone --filter=blob:none https://github.com/mgba-emu/mgba.git mgba
+          git -C mgba checkout 52de910807c0178d6cfb088aa350952569e8f08f
+          sed -i '/^set(CORE_VFS_SRC /a list(APPEND CORE_VFS_SRC $ENV{GITHUB_WORKSPACE}/mgba/src/util/vfs/vfs-fd.c)' mgba/CMakeLists.txt
+      - name: Configure PPU toolchain
+        run: |
+          cat > ps3-ppu-toolchain.cmake <<'EOF'
+          set(CMAKE_SYSTEM_NAME Generic)
+          set(CMAKE_SYSTEM_PROCESSOR powerpc64)
+          set(CMAKE_C_COMPILER "$ENV{PS3DEV}/ppu/bin/ppu-gcc")
+          set(CMAKE_CXX_COMPILER "$ENV{PS3DEV}/ppu/bin/ppu-g++")
+          set(CMAKE_AR "$ENV{PS3DEV}/ppu/bin/ppu-ar" CACHE FILEPATH "")
+          set(CMAKE_RANLIB "$ENV{PS3DEV}/ppu/bin/ppu-ranlib" CACHE FILEPATH "")
+          set(PS3_FLAGS "-U__STRICT_ANSI__ -DPATH_MAX=4096 -mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -I$ENV{PS3DEV}/ppu/include -DCOLOR_16_BIT -DCOLOR_5_6_5 -DENABLE_VFS_FD")
+          set(CMAKE_C_FLAGS_INIT "${PS3_FLAGS}")
+          set(CMAKE_CXX_FLAGS_INIT "${PS3_FLAGS}")
+          set(CMAKE_FIND_ROOT_PATH $ENV{PS3DEV}/ppu $ENV{PS3DEV}/portlibs/ppu)
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+          set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+          EOF
+      - name: Build pinned GBA core
+        run: |
+          set -euxo pipefail
+          cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
+          cmake --build mgba-build --parallel 2 2>&1 | tee mgba-core-build.log
+          test -s mgba-build/libmgba.a
+      - name: Build A — audio enabled
+        run: |
+          set -euxo pipefail
+          make -C tests/mgba-first-image BUILD=build-a TARGET=mgba_ps3_ab_audio_on TITLE="mGBA PS3 A - audio ON" APPID=MGBA00009 pkg 2>&1 | tee build-a-audio-on.log
+          cp tests/mgba-first-image/mgba_ps3_ab_audio_on.pkg ./mGBA-PS3-TEST-A-AUDIO-ON.pkg
+          cp tests/mgba-first-image/mgba_ps3_ab_audio_on.elf ./mGBA-PS3-TEST-A-AUDIO-ON.elf
+      - name: Build B — audio disabled, same renderer
+        run: |
+          set -euxo pipefail
+          make -C tests/mgba-first-image BUILD=build-b TARGET=mgba_ps3_ab_audio_off TITLE="mGBA PS3 B - audio OFF" APPID=MGBA00010 AUDIO_DISABLED=1 pkg 2>&1 | tee build-b-audio-off.log
+          cp tests/mgba-first-image/mgba_ps3_ab_audio_off.pkg ./mGBA-PS3-TEST-B-AUDIO-OFF.pkg
+          cp tests/mgba-first-image/mgba_ps3_ab_audio_off.elf ./mGBA-PS3-TEST-B-AUDIO-OFF.elf
+      - name: Verify package outputs
+        run: |
+          set -euo pipefail
+          test -s mGBA-PS3-TEST-A-AUDIO-ON.pkg
+          test -s mGBA-PS3-TEST-B-AUDIO-OFF.pkg
+          sha256sum mGBA-PS3-TEST-A-AUDIO-ON.pkg mGBA-PS3-TEST-B-AUDIO-OFF.pkg | tee A-B-PKG-SHA256.txt
+          ls -l mGBA-PS3-TEST-*.pkg
+      - name: Upload separate A/B test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-audio-ab-tests
+          if-no-files-found: error
+          path: |
+            mGBA-PS3-TEST-A-AUDIO-ON.pkg
+            mGBA-PS3-TEST-B-AUDIO-OFF.pkg
+            mGBA-PS3-TEST-A-AUDIO-ON.elf
+            mGBA-PS3-TEST-B-AUDIO-OFF.elf
+            A-B-PKG-SHA256.txt
+            mgba-core-build.log
+            build-a-audio-on.log
+            build-b-audio-off.log

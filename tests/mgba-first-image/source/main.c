@@ -20,7 +20,13 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_pad_test.txt"
+#ifdef MGBA_AUDIO_FAST
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_fast_test.txt"
+#define BUILD_LABEL "MGBA-PS3-AUDIO-FAST"
+#else
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_baseline_test.txt"
+#define BUILD_LABEL "MGBA-PS3-AUDIO-BASELINE"
+#endif
 #define HOST_SIZE (16 * 1024 * 1024)
 #define COMMAND_SIZE 0x80000
 #define BUFFER_COUNT 2
@@ -69,6 +75,9 @@ static int16_t audio_queue[AUDIO_QUEUE_FRAMES * 2];
 static uint32_t audio_source_rate = 32768;
 static uint64_t audio_source_index;
 static uint64_t audio_next_output_num;
+static uint32_t audio_resample_phase;
+static uint64_t perf_audio_callback_us;
+static uint32_t audio_callback_calls;
 static int audio_have_previous;
 static int16_t audio_previous_left;
 static int16_t audio_previous_right;
@@ -191,11 +200,11 @@ static int audio_queue_pop(int16_t *left, int16_t *right) {
 static void audio_resampler_reset(void) {
     audio_source_index = 0;
     audio_next_output_num = audio_source_rate;
+    audio_resample_phase = audio_source_rate;
     audio_have_previous = 0;
 }
 
 static void audio_resample_sample(int16_t left, int16_t right) {
-    uint64_t lower, upper;
     if (!audio_source_rate) return;
     if (!audio_have_previous) {
         audio_previous_left = left;
@@ -205,20 +214,44 @@ static void audio_resample_sample(int16_t left, int16_t right) {
         return;
     }
 
-    lower = audio_source_index * (uint64_t) PS3_AUDIO_RATE;
-    upper = (audio_source_index + 1u) * (uint64_t) PS3_AUDIO_RATE;
-    while (audio_next_output_num <= upper) {
-        uint64_t fraction = audio_next_output_num - lower;
-        int32_t out_left = audio_previous_left +
-            (int32_t)(((int64_t)(left - audio_previous_left) * (int64_t)fraction) / PS3_AUDIO_RATE);
-        int32_t out_right = audio_previous_right +
-            (int32_t)(((int64_t)(right - audio_previous_right) * (int64_t)fraction) / PS3_AUDIO_RATE);
+#ifdef MGBA_AUDIO_FAST
+    /*
+     * Fixed-point phase accumulator. The baseline uses 64-bit timeline
+     * arithmetic and signed 64-bit division for every output sample.
+     * Here phase stays in [0, PS3_AUDIO_RATE] for each interpolation;
+     * the compiler can strength-reduce the constant 32-bit division.
+     */
+    while (audio_resample_phase <= PS3_AUDIO_RATE) {
+        uint32_t fraction_q16 =
+            (audio_resample_phase << 16) / PS3_AUDIO_RATE;
+        int32_t delta_left = (int32_t)left - (int32_t)audio_previous_left;
+        int32_t delta_right = (int32_t)right - (int32_t)audio_previous_right;
+        int32_t out_left = (int32_t)audio_previous_left +
+            ((delta_left * (int32_t)fraction_q16) >> 16);
+        int32_t out_right = (int32_t)audio_previous_right +
+            ((delta_right * (int32_t)fraction_q16) >> 16);
         audio_queue_push((int16_t)out_left, (int16_t)out_right);
-        audio_next_output_num += audio_source_rate;
+        audio_resample_phase += audio_source_rate;
     }
+    audio_resample_phase -= PS3_AUDIO_RATE;
+#else
+    {
+        uint64_t lower = audio_source_index * (uint64_t)PS3_AUDIO_RATE;
+        uint64_t upper = (audio_source_index + 1u) * (uint64_t)PS3_AUDIO_RATE;
+        while (audio_next_output_num <= upper) {
+            uint64_t fraction = audio_next_output_num - lower;
+            int32_t out_left = audio_previous_left +
+                (int32_t)(((int64_t)(left - audio_previous_left) * (int64_t)fraction) / PS3_AUDIO_RATE);
+            int32_t out_right = audio_previous_right +
+                (int32_t)(((int64_t)(right - audio_previous_right) * (int64_t)fraction) / PS3_AUDIO_RATE);
+            audio_queue_push((int16_t)out_left, (int16_t)out_right);
+            audio_next_output_num += audio_source_rate;
+        }
+        ++audio_source_index;
+    }
+#endif
     audio_previous_left = left;
     audio_previous_right = right;
-    ++audio_source_index;
 }
 
 static void audio_rate_changed(struct mAVStream *stream, unsigned rate) {
@@ -231,14 +264,18 @@ static void audio_rate_changed(struct mAVStream *stream, unsigned rate) {
 
 static void audio_post_buffer(struct mAVStream *stream, struct mAudioBuffer *buffer) {
     size_t available, produced, i;
+    uint64_t callback_start = perf_now_us();
     (void)stream;
     available = mAudioBufferAvailable(buffer);
     if (available > AUDIO_SCRATCH_FRAMES) available = AUDIO_SCRATCH_FRAMES;
-    if (!available) return;
-    produced = mAudioBufferRead(buffer, audio_scratch, available);
-    for (i = 0; i < produced; ++i) {
-        audio_resample_sample(audio_scratch[i * 2u], audio_scratch[i * 2u + 1u]);
+    if (available) {
+        produced = mAudioBufferRead(buffer, audio_scratch, available);
+        for (i = 0; i < produced; ++i) {
+            audio_resample_sample(audio_scratch[i * 2u], audio_scratch[i * 2u + 1u]);
+        }
     }
+    perf_audio_callback_us += perf_now_us() - callback_start;
+    ++audio_callback_calls;
 }
 
 static void audio_shutdown(void);
@@ -400,6 +437,8 @@ static void audio_shutdown(void) {
         (void)audioQuit();
         audio_initialized = 0;
     }
+    log_u64("PERF_AUDIO_CALLBACK_US_TOTAL", perf_audio_callback_us);
+    log_number("AUDIO_CALLBACK_CALLS", audio_callback_calls);
     log_number("AUDIO_EVENTS_RECEIVED", audio_events_received);
     log_number("AUDIO_BLOCKS_WRITTEN", audio_blocks_written);
     log_number("AUDIO_LATE_BLOCKS", audio_late_blocks);

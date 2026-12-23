@@ -3,14 +3,14 @@ ifeq ($(strip $(PSL1GHT)),)
 $(error "Please set PSL1GHT in your environment.")
 endif
 include $(PSL1GHT)/ppu_rules
-TARGET := mgba_ps3_audio_pad
+TARGET ?= mgba_ps3_audio_pad
 BUILD := build
 SOURCES := source
 INCLUDES := ../../mgba/include ../../mgba-build/include ../../mgba/src
-TITLE := mGBA PS3 audio + controller test
-APPID := MGBA00009
+TITLE ?= mGBA PS3 audio + controller test
+APPID ?= MGBA00009
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
-CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE) -U__STRICT_ANSI__ -DPATH_MAX=4096 -DBUILD_STATIC -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD -DHAVE_LOCALTIME_R -DHAVE_REALPATH -DHAVE_SETLOCALE -DHAVE_STRDUP -DHAVE_STRLCPY -DHAVE_STRNDUP -DHAVE_VASPRINTF -DM_CORE_GBA -DCOLOR_16_BIT -DCOLOR_5_6_5
+CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE) -U__STRICT_ANSI__ -DPATH_MAX=4096 -DBUILD_STATIC -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD -DHAVE_LOCALTIME_R -DHAVE_REALPATH -DHAVE_SETLOCALE -DHAVE_STRDUP -DHAVE_STRLCPY -DHAVE_STRNDUP -DHAVE_VASPRINTF -DM_CORE_GBA -DCOLOR_16_BIT -DCOLOR_5_6_5 $(EXTRA_CFLAGS)
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--gc-sections
 LIBS := ../../../mgba-build/libmgba.a -laudio -lrsx -lgcm_sys -lio -lsysutil -lrt -lsysfs -lsysmodule -llv2 -lm

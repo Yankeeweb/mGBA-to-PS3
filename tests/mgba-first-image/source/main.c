@@ -662,9 +662,13 @@ int main(void) {
     }
     gcmResetFlipStatus();
 
+#ifndef MGBA_AUDIO_DISABLED
     if (audio_init_port() != 0) {
         record("STAGE=AUDIO_UNAVAILABLE_CONTINUE_SILENT\n");
     }
+#else
+    record("STAGE=AUDIO_DISABLED_BY_AB_TEST\n");
+#endif
     if (init_core() != 0) { cleanup(); return 18; }
     for (i = 0; i < BUFFER_COUNT; ++i) {
         if (make_buffer(i) != 0) {

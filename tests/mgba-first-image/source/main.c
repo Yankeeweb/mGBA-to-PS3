@@ -222,14 +222,14 @@ static void audio_resample_sample(int16_t left, int16_t right) {
      * the compiler can strength-reduce the constant 32-bit division.
      */
     while (audio_resample_phase <= PS3_AUDIO_RATE) {
-        uint32_t fraction_q16 =
-            (audio_resample_phase << 16) / PS3_AUDIO_RATE;
+        uint32_t fraction_q15 =
+            (audio_resample_phase << 15) / PS3_AUDIO_RATE;
         int32_t delta_left = (int32_t)left - (int32_t)audio_previous_left;
         int32_t delta_right = (int32_t)right - (int32_t)audio_previous_right;
         int32_t out_left = (int32_t)audio_previous_left +
-            ((delta_left * (int32_t)fraction_q16) >> 16);
+            ((delta_left * (int32_t)fraction_q15) >> 15);
         int32_t out_right = (int32_t)audio_previous_right +
-            ((delta_right * (int32_t)fraction_q16) >> 16);
+            ((delta_right * (int32_t)fraction_q15) >> 15);
         audio_queue_push((int16_t)out_left, (int16_t)out_right);
         audio_resample_phase += audio_source_rate;
     }

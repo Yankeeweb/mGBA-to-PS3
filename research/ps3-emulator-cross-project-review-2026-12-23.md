@@ -67,6 +67,8 @@ El registro pegado en la conversación corresponde al arranque del build 265 y t
 
 El repositorio de evidencias PPSSPP-to-PS3 contiene además un registro de juego del build 313 HEN-experimental. Ese registro corresponde a Tales of the World Radiant Mythology 3 y permite observar el rendimiento real por escena:
 
+El registro completo está archivado en [launch.log de Yankeeweb/PPSSPP-to-PS3](https://github.com/Yankeeweb/PPSSPP-to-PS3/blob/main/launch.log). El archivo SOURCE_COMMIT.txt de ese repositorio fija el core PPSSPP en el commit 1fe661b75a9ece336349760a008059e8d91c07f. La configuración del juego activa cpujit, gethread, geasync, spuvertex, sputexture, vmx, vertexring y rsxtile; por tanto, los resultados de esa sesión corresponden a una combinación concreta de opciones, no a los valores por defecto de cualquier port.
+
 - En algunas ventanas: 30 FPS y 100% de velocidad, que es el objetivo de 30 FPS de ese juego, no 60 FPS.
 - En una escena más pesada: 13,3 FPS y 65%, con aproximadamente 49,5 ms de CPU PSP por frame.
 - En otras ventanas vuelve a 30 FPS y 100%.

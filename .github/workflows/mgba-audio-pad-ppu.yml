@@ -71,6 +71,7 @@ jobs:
         run: |
           set -euxo pipefail
           make -C tests/mgba-first-image clean TARGET=mgba_ps3_audio_baseline
+          make -C tests/mgba-first-image all TARGET=mgba_ps3_audio_baseline 
           make -C tests/mgba-first-image pkg TARGET=mgba_ps3_audio_baseline APPID=MGBA00010 "TITLE=mGBA PS3 Audio Baseline" 2>&1 | tee audio-baseline-build.log
           cp tests/mgba-first-image/mgba_ps3_audio_baseline.elf .
           cp tests/mgba-first-image/mgba_ps3_audio_baseline.self .
@@ -84,6 +85,7 @@ jobs:
         run: |
           set -euxo pipefail
           make -C tests/mgba-first-image clean TARGET=mgba_ps3_audio_fast
+          make -C tests/mgba-first-image all TARGET=mgba_ps3_audio_fast EXTRA_CFLAGS=-DMGBA_AUDIO_FAST
           make -C tests/mgba-first-image pkg TARGET=mgba_ps3_audio_fast APPID=MGBA00011 "TITLE=mGBA PS3 Audio Fast" EXTRA_CFLAGS=-DMGBA_AUDIO_FAST 2>&1 | tee audio-fast-build.log
           cp tests/mgba-first-image/mgba_ps3_audio_fast.elf .
           cp tests/mgba-first-image/mgba_ps3_audio_fast.self .

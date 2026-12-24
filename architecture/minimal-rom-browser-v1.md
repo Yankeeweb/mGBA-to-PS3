@@ -1,7 +1,7 @@
 # Minimal ROM browser V1
 
 **Branch:** `feature/minimal-rom-browser-v1`  
-**Status:** implementation plan; no PS3 package validated yet.
+**Status:** implementation compiled by CI; PKG generated; physical PS3 validation pending.
 
 ## Goal
 
@@ -56,5 +56,14 @@ Never point two ROMs at the same `.sav`. The intended location is `/dev_hdd0/ROM
 - [ ] X launches the selected ROM.
 - [ ] Two ROMs with the same basename from different sources receive different save paths.
 - [ ] Existing in-game controls and Start+Select exit remain unchanged.
-- [ ] CI produces a separate PKG.
+- [x] CI produces a separate PKG (run 51602911004; APPID `MGBA00016`).
 - [ ] User confirms visible menu, ROM launch, audio and video on physical PS3.
+
+
+## Build 2026-12-24
+
+The successful CI artifact is `mgba-ps3-rom-browser-v1`. It was built from commit `3f210e3d0d86fcb38956a1cd8f1ee6a169c2808e`; the `main.c` blob is identical to the current branch head. Three documentation-only commits followed the build. The package includes ELF, SELF, standard PKG and GNPDRM PKG.
+
+**Save warning:** save filenames are separated by source and ROM basename, but export still calls libc `rename()`. A previous PS3 persistence test failed at `SAVE_RENAME_FAILED`; save persistence is therefore explicitly unvalidated and must not be relied on in this build.
+
+The Pokémon Box-inspired bezel is not part of this package. It remains a separate rendering feature after ROM-browser validation.

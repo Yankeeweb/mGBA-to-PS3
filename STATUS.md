@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 **Actualizado:** 2026-12-24  
-**Estado:** mGBA ejecuta FFTA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. Los guardados rápidos fueron probados con éxito durante la misma sesión. La persistencia del guardado interno del cartucho sigue pendiente y la primera prueba V1 terminó con un error de renombrado.
+**Estado:** mGBA ejecuta FFTA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. La mecánica de guardado de suspensión propia de FFTA fue probada con éxito dentro del juego. La persistencia de ese guardado después de cerrar y relanzar el emulador aún no está documentada.
 
 ## Resumen de funciones confirmadas
 
@@ -9,30 +9,28 @@
 - Juego: FFTA carga y llega a la pantalla de título/selección y a una batalla en las pruebas del usuario.
 - Controles: entrada DualShock 3 integrada.
 - Audio: tono diagnóstico audible y audio integrado de mGBA escuchado en PS3.
-- **Guardado rápido (save state): confirmado por el usuario.** Flujo probado: guardar durante una batalla, volver al menú principal y cargar el guardado rápido; el estado se recuperó correctamente.
+- **Guardado de suspensión propio de FFTA: confirmado por el usuario.** Flujo probado: guardar durante una batalla, volver al menú principal del juego y cargar ese guardado desde el propio juego; la batalla se recuperó correctamente.
 - Rendimiento: las mediciones de presentación se acercan a 59.9 FPS, pero el usuario percibe la emulación lenta. El objetivo de 100% de velocidad no está cumplido.
 
-## Distinción de guardados
+## Guardado de FFTA y prueba técnica de archivos
 
-### A. Save state / guardado rápido — probado
+### A. Mecánica de guardado de suspensión del juego — probada
 
-El usuario confirmó en hardware real que pudo guardar el estado del emulador durante una batalla de FFTA, volver al menú principal y cargar ese guardado rápido con éxito.
+No es un save state de mGBA. Es la función que ofrece el propio Final Fantasy Tactics Advance. El usuario confirmó en la PS3 que pudo guardar durante una batalla, regresar al menú principal y cargar ese guardado desde el menú del juego, recuperando correctamente la partida/batalla.
 
-Esto demuestra restauración del estado durante la sesión de ejecución. No demuestra por sí solo que el estado sobreviva al cierre del proceso, al reinicio de la consola o que el guardado interno del cartucho funcione.
+La prueba confirma que esa mecánica funciona en la sesión observada. Queda pendiente comprobar si el guardado sigue disponible después de cerrar completamente mGBA y volver a abrirlo.
 
-### B. Guardado interno del juego — no validado
+### B. Prueba técnica V1 de persistencia — resultado fallido independiente
 
-La prueba separada `MGBA-PS3-SAVE-PERSISTENCE-V1` intenta manejar el guardado SRAM/Flash/EEPROM del cartucho a través de `core->loadSave` y `core->savedataClone`.
+La prueba separada `MGBA-PS3-SAVE-PERSISTENCE-V1` intenta manejar el archivo de guardado del cartucho a través de `core->loadSave` y `core->savedataClone`.
 
-El log publicado en el repositorio, `mgba_ps3_save_persistence_test.txt`, informa:
+El log `mgba_ps3_save_persistence_test.txt` informa:
 - `SAVE_FILE_SIZE_BEFORE_LOAD=65536`
 - `STAGE=SAVE_FILE_ATTACHED`
 - al salir: `STAGE=SAVE_RENAME_FAILED`
 - luego `STAGE=CORE_DEINIT_OK` y `STAGE=RSX_FINISH_OK`
 
-Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, el marcador explícito `SAVE_RENAME_FAILED` significa que la exportación final no terminó correctamente. No declarar guardado interno funcional ni inferir restauración exitosa a partir del tamaño del archivo.
-
-La siguiente tarea de guardado debe corregir la causa de `SAVE_RENAME_FAILED` y validar por separado el ciclo guardar dentro del juego → salir del emulador → relanzar → continuar la partida.
+Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, el marcador `SAVE_RENAME_FAILED` indica que esa prueba técnica no completó su renombrado final. No debe confundirse con la prueba funcional de guardado dentro de FFTA. Tampoco demuestra que el guardado de FFTA se pierda: ese punto requiere una prueba de cierre y reapertura.
 
 ## Rendimiento y audio
 
@@ -45,14 +43,14 @@ La siguiente tarea de guardado debe corregir la causa de `SAVE_RENAME_FAILED` y 
 
 ## Próximos pasos
 
-1. Analizar el error de renombrado en el guardado interno V1; no cambiar el método de vídeo.
-2. Mantener los save states funcionales y añadir pruebas de persistencia del propio estado si esa función lo permite.
-3. Localizar el cuello de botella de velocidad real, separando core, sincronización de vídeo y audio.
-4. Probar cada ajuste con builds independientes y logs separados.
+1. Priorizar la optimización de velocidad real, separando core, sincronización de vídeo y audio.
+2. Probar la persistencia del guardado de suspensión de FFTA cerrando y relanzando mGBA.
+3. Investigar por separado la causa de `SAVE_RENAME_FAILED` en la prueba técnica V1.
+4. Mantener pruebas independientes con builds y logs separados.
 5. Después de estabilidad: RTC, bezels, RetroAchievements y conectividad/link.
 
-## Regla de aceptación
+## Criterios de aceptación
 
-- Save state: guardar y cargar un estado en la PS3 y observar que el juego vuelve al punto guardado.
-- Save de cartucho: guardar con la función propia del juego, cerrar el emulador, relanzar y recuperar el progreso.
-- Una función no sirve como evidencia de la otra.
+- Guardado de FFTA: guardar con la función propia del juego durante la batalla, volver al menú principal y cargarlo; comprobar recuperación.
+- Persistencia entre sesiones: cerrar completamente mGBA, volver a abrirlo y comprobar que FFTA aún permite recuperar ese guardado.
+- La prueba técnica de renombrado de archivos se registra por separado y no sustituye las pruebas funcionales del juego.

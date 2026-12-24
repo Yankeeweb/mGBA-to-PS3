@@ -13,7 +13,7 @@ CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE) -U__STRICT_ANSI__ -DPATH_MAX=4096 -DBUILD_STATIC -DENABLE_DIRECTORIES -DENABLE_VFS -DENABLE_VFS_FD -DHAVE_LOCALTIME_R -DHAVE_REALPATH -DHAVE_SETLOCALE -DHAVE_STRDUP -DHAVE_STRLCPY -DHAVE_STRNDUP -DHAVE_VASPRINTF -DM_CORE_GBA -DCOLOR_16_BIT -DCOLOR_5_6_5 $(EXTRA_CFLAGS)
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--gc-sections
-LIBS := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../../mgba-build/libmgba.a) -laudio -lrsx -lgcm_sys -lio -lsysutil -lrt -lsysfs -lsysmodule -llv2 -lm
+LIBS := $(abspath $(dir $(firstword $(MAKEFILE_LIST)))/../../mgba-build/libmgba.a) -laudio -lrsx -lgcm_sys -lio -lsysutil -lrt -lsysfs -lsysmodule -llv2 -lm
 LIBDIRS :=
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)

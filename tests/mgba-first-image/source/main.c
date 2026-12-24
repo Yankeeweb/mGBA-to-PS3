@@ -21,6 +21,7 @@
 #include <unistd.h>
 #include <dirent.h>
 #include <ctype.h>
+#include <errno.h>
 #include <sys/stat.h>
 
 #ifdef MGBA_ROM_BROWSER

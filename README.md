@@ -49,6 +49,12 @@ Detalles: [SAVE-PERSISTENCE-V1](tests/mgba-first-image/SAVE-PERSISTENCE-V1.md).
 - [Prueba de audio y controles](tests/mgba-first-image/README.md)
 - [Prueba de persistencia](tests/mgba-first-image/SAVE-PERSISTENCE-V1.md)
 
+## Frontend experimental
+
+La rama `feature/minimal-rom-browser-v1` incorpora el primer selector de ROMs `.gba` para HDD y USB, con compilación separada FAST + RSX/GPU. Aún está pendiente de CI y prueba en PS3 física. Diseño y criterios: [ROM Browser V1](architecture/minimal-rom-browser-v1.md).
+
+Estudio de marco visual inspirado en Pokémon Box: [Pokémon Box-inspired bezel](architecture/pokemon-box-bezel-study.md).
+
 ## Principios de ingeniería
 
 1. No confundir compilación/CI con validación en una PS3 física.

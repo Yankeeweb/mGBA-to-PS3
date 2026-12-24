@@ -82,17 +82,17 @@ jobs:
           file "$target.elf"
           readelf -h "$target.elf" | tee rom-browser-elf-header.txt
           grep -q "ELF64" rom-browser-elf-header.txt
-          grep -q "PowerPC64" save-persistence-elf-header.txt
-      - name: Upload save-persistence package
+          grep -q "PowerPC64" rom-browser-elf-header.txt
+      - name: Upload ROM browser package
         uses: actions/upload-artifact@v4
         with:
           name: mgba-ps3-rom-browser-v1
           if-no-files-found: error
           path: |
-            mgba_ps3_save_persistence.elf
-            mgba_ps3_save_persistence.self
-            mgba_ps3_save_persistence.pkg
-            mgba_ps3_save_persistence.gnpdrm.pkg
-            save-persistence-elf-header.txt
+            mgba_ps3_rom_browser_v1.elf
+            mgba_ps3_rom_browser_v1.self
+            mgba_ps3_rom_browser_v1.pkg
+            mgba_ps3_rom_browser_v1.gnpdrm.pkg
+            rom-browser-elf-header.txt
             mgba-core-build.log
             rom-browser-build.log

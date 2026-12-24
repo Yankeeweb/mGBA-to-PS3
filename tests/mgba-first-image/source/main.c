@@ -892,7 +892,7 @@ static void menu_text(int x, int y, const char *text, uint16_t color) {
     const unsigned char *p = (const unsigned char *)text;
     while (*p && x < GBA_WIDTH - 3) {
         unsigned cp = menu_utf8_next(&p);
-        unsigned char c = (unsigned char)cp;
+        unsigned char c = cp <= 0x7F ? (unsigned char)cp : '?';
         const uint8_t *glyph = NULL;
         uint8_t punctuation[5] = {0,0,0,0,0};
         int accent = 0;

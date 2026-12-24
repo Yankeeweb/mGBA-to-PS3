@@ -46,5 +46,7 @@ Una fase no se considera terminada por compilar solamente. Debe incluir commit/v
 - Selector de ROMs `.gba` para `/dev_hdd0/ROMS/` y `/dev_usb000/ROMS/` a `/dev_usb007/ROMS/`.
 - Mantener FAST + RSX/GPU y controles actuales.
 - Guardados por ROM, con origen HDD/USB en el nombre.
-- Validación CI y en PS3 física pendientes.
+- [x] Compilación CI FAST + RSX/GPU y generación de PKG (workflow 51602911004).
+- [ ] Validar en PS3 física el menú, HDD/USB, navegación, carga de ROM, vídeo y audio.
+- [ ] Resolver y validar persistencia de guardados; el código actual aún usa `rename()` y la prueba previa falló en `SAVE_RENAME_FAILED`.
 - Después del selector: bezel estático inspirado en Pokémon Box, dibujado en los márgenes del back buffer sin modificar el core. Véase [estudio del bezel](architecture/pokemon-box-bezel-study.md).

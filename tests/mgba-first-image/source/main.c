@@ -901,13 +901,13 @@ static void menu_text(int x, int y, const char *text, uint16_t color) {
         else if (cp == 0x00C7) { c = 'C'; accent = 3; }
         else if (cp >= 0x00C8 && cp <= 0x00CB) { c = 'E'; accent = 1; }
         else if (cp >= 0x00CC && cp <= 0x00CF) { c = 'I'; accent = 1; }
-        else if (cp >= 0x00D1 && cp <= 0x00D6) { c = cp == 0x00D1 ? 'N' : 'O'; accent = cp == 0x00D1 ? 4 : (cp == 0x00D6 ? 5 : 0); }
+        else if (cp >= 0x00D1 && cp <= 0x00D6) { c = cp == 0x00D1 ? 'N' : 'O'; accent = cp == 0x00D1 ? 4 : (cp == 0x00D3 ? 1 : (cp == 0x00D4 ? 2 : (cp == 0x00D6 ? 5 : 0))); }
         else if (cp >= 0x00D9 && cp <= 0x00DC) { c = 'U'; accent = cp == 0x00DC ? 5 : (cp == 0x00DA ? 1 : 0); }
         else if (cp >= 0x00E0 && cp <= 0x00E5) { c = 'A'; accent = cp == 0x00E3 ? 2 : 1; }
         else if (cp == 0x00E7) { c = 'C'; accent = 3; }
         else if (cp >= 0x00E8 && cp <= 0x00EB) { c = 'E'; accent = 1; }
         else if (cp >= 0x00EC && cp <= 0x00EF) { c = 'I'; accent = 1; }
-        else if (cp >= 0x00F1 && cp <= 0x00F6) { c = cp == 0x00F1 ? 'N' : 'O'; accent = cp == 0x00F1 ? 4 : (cp == 0x00F6 ? 5 : 0); }
+        else if (cp >= 0x00F1 && cp <= 0x00F6) { c = cp == 0x00F1 ? 'N' : 'O'; accent = cp == 0x00F1 ? 4 : (cp == 0x00F3 ? 1 : (cp == 0x00F5 ? 2 : (cp == 0x00F6 ? 5 : 0))); }
         else if (cp >= 0x00F9 && cp <= 0x00FC) { c = 'U'; accent = cp == 0x00FC ? 5 : (cp == 0x00FA ? 1 : 0); }
         else if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
 

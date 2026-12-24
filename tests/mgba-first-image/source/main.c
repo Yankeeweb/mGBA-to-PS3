@@ -19,8 +19,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <ctype.h>
+#include <sys/stat.h>
 
-#ifdef MGBA_RSX_SCALE
+#ifdef MGBA_ROM_BROWSER
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_rom_browser_v1.txt"
+#define BUILD_LABEL "MGBA-PS3-ROM-BROWSER-V1"
+#elif defined(MGBA_RSX_SCALE)
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_save_persistence_test.txt"
 #define BUILD_LABEL "MGBA-PS3-SAVE-PERSISTENCE-V1"
 #elif defined(MGBA_AUDIO_FAST)
@@ -35,9 +41,9 @@
 #define BUFFER_COUNT 2
 #define LABEL_INDEX 255
 #define WAIT_TIMEOUT_US 5000000
-#define ROM_PATH "/dev_hdd0/ROMS/mgba_test.gba"
-#define SAVE_PATH "/dev_hdd0/ROMS/mgba_test.sav"
-#define SAVE_TEMP_PATH "/dev_hdd0/ROMS/mgba_test.sav.tmp"
+#define MAX_ROM_ENTRIES 96
+#define ROM_PATH_CAP 4096
+#define SAVE_DIR "/dev_hdd0/ROMS/saves"
 #define GBA_WIDTH 240
 #define GBA_HEIGHT 160
 #define PS3_AUDIO_RATE 48000
@@ -49,6 +55,9 @@ static mColor framebuffer[GBA_WIDTH * GBA_HEIGHT];
 static struct mCore *core;
 static int rom_loaded;
 static int save_loaded;
+static char current_rom_path[ROM_PATH_CAP];
+static char current_save_path[ROM_PATH_CAP];
+static char current_save_temp_path[ROM_PATH_CAP];
 
 static s32 log_fd = -1;
 static gcmContextData *context;
@@ -574,7 +583,7 @@ static int save_snapshot(void) {
         return 0;
     }
 
-    out = VFileOpenFD(SAVE_TEMP_PATH, O_CREAT | O_TRUNC | O_RDWR);
+    out = VFileOpenFD(current_save_temp_path, O_CREAT | O_TRUNC | O_RDWR);
     if (!out) {
         free(save_data);
         record("STAGE=SAVE_TEMP_OPEN_FAILED\n");
@@ -614,7 +623,7 @@ static int save_snapshot(void) {
     out->close(out);
     free(verify_data);
 
-    if (rename(SAVE_TEMP_PATH, SAVE_PATH) != 0) {
+    if (rename(current_save_temp_path, current_save_path) != 0) {
         free(save_data);
         record("STAGE=SAVE_RENAME_FAILED\n");
         return 5;
@@ -646,14 +655,14 @@ static int init_core(void) {
         log_number("AUDIO_SOURCE_RATE", audio_source_rate);
         record("STAGE=MGBA_AUDIO_CALLBACKS_CONNECTED\n");
     }
-    rom = VFileOpenFD(ROM_PATH, O_RDONLY);
+    rom = VFileOpenFD(current_rom_path, O_RDONLY);
     if (!rom) { record("STAGE=ROM_OPEN_FAILED\n"); return 1; }
     if (!core->isROM(rom)) { record("STAGE=ROM_INVALID\n"); rom->close(rom); return 1; }
     if (!core->loadROM(core, rom)) { record("STAGE=ROM_LOAD_FAILED\n"); rom->close(rom); return 1; }
     rom_loaded = 1;
     record("STAGE=ROM_LOAD_OK\n");
     {
-        struct VFile *save_vf = VFileOpenFD(SAVE_PATH, O_CREAT | O_RDWR);
+        struct VFile *save_vf = VFileOpenFD(current_save_path, O_CREAT | O_RDWR);
         ssize_t existing_size;
         if (!save_vf) {
             record("STAGE=SAVE_FILE_OPEN_FAILED\n");
@@ -822,6 +831,226 @@ static int wait_flip(void) {
     return 0;
 }
 
+
+typedef struct {
+    char path[ROM_PATH_CAP];
+    char name[128];
+    char source[8];
+} rom_entry;
+
+static rom_entry rom_entries[MAX_ROM_ENTRIES];
+static unsigned rom_entry_count;
+
+static const uint8_t font5x7[36][5] = {
+    {0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},
+    {0x3E,0x41,0x41,0x41,0x22},{0x7F,0x41,0x41,0x22,0x1C},
+    {0x7F,0x49,0x49,0x49,0x41},{0x7F,0x09,0x09,0x09,0x01},
+    {0x3E,0x41,0x49,0x49,0x7A},{0x7F,0x08,0x08,0x08,0x7F},
+    {0x00,0x41,0x7F,0x41,0x00},{0x20,0x40,0x41,0x3F,0x01},
+    {0x7F,0x08,0x14,0x22,0x41},{0x7F,0x40,0x40,0x40,0x40},
+    {0x7F,0x02,0x0C,0x02,0x7F},{0x7F,0x04,0x08,0x10,0x7F},
+    {0x3E,0x41,0x41,0x41,0x3E},{0x7F,0x09,0x09,0x09,0x06},
+    {0x3E,0x41,0x51,0x21,0x5E},{0x7F,0x09,0x19,0x29,0x46},
+    {0x46,0x49,0x49,0x49,0x31},{0x01,0x01,0x7F,0x01,0x01},
+    {0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},
+    {0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,0x08,0x14,0x63},
+    {0x07,0x08,0x70,0x08,0x07},{0x61,0x51,0x49,0x45,0x43},
+    {0x3E,0x51,0x49,0x45,0x3E},{0x00,0x42,0x7F,0x40,0x00},
+    {0x62,0x51,0x49,0x49,0x46},{0x22,0x49,0x49,0x49,0x36},
+    {0x18,0x14,0x12,0x7F,0x10},{0x2F,0x49,0x49,0x49,0x31},
+    {0x3E,0x49,0x49,0x49,0x32},{0x01,0x71,0x09,0x05,0x03},
+    {0x36,0x49,0x49,0x49,0x36},{0x26,0x49,0x49,0x49,0x3E}
+};
+
+static void menu_pixel(int x, int y, uint16_t color) {
+    if (x >= 0 && x < GBA_WIDTH && y >= 0 && y < GBA_HEIGHT)
+        framebuffer[y * GBA_WIDTH + x] = (mColor)color;
+}
+
+static void menu_text(int x, int y, const char *text, uint16_t color) {
+    while (*text && x < GBA_WIDTH - 5) {
+        unsigned char c = (unsigned char)*text++;
+        const uint8_t *glyph = NULL;
+        uint8_t punctuation[5] = {0,0,0,0,0};
+        unsigned col, row;
+        if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
+        if (c >= 'A' && c <= 'Z') glyph = font5x7[c - 'A'];
+        else if (c >= '0' && c <= '9') glyph = font5x7[26 + c - '0'];
+        else {
+            if (c == '.') punctuation[2] = 0x60;
+            else if (c == '-') punctuation[1] = punctuation[2] = punctuation[3] = 0x08;
+            else if (c == '_') punctuation[1] = punctuation[2] = punctuation[3] = punctuation[4] = 0x40;
+            else if (c == '/') { punctuation[0]=0x40; punctuation[1]=0x20; punctuation[2]=0x10; punctuation[3]=0x08; punctuation[4]=0x04; }
+            else if (c == ':') { punctuation[2]=0x24; }
+            else if (c == '>') { punctuation[0]=0x08; punctuation[1]=0x14; punctuation[2]=0x22; }
+            else if (c == '<') { punctuation[2]=0x22; punctuation[3]=0x14; punctuation[4]=0x08; }
+            glyph = punctuation;
+        }
+        for (col = 0; col < 5; ++col)
+            for (row = 0; row < 7; ++row)
+                if (glyph[col] & (1u << row)) menu_pixel(x + (int)col, y + (int)row, color);
+        x += 6;
+    }
+}
+
+static int has_gba_extension(const char *name) {
+    const char *dot = strrchr(name, '.');
+    if (!dot || strlen(dot) != 4) return 0;
+    return tolower((unsigned char)dot[1]) == 'g' &&
+           tolower((unsigned char)dot[2]) == 'b' &&
+           tolower((unsigned char)dot[3]) == 'a';
+}
+
+static void scan_rom_directory(const char *directory, const char *source) {
+    DIR *dir = opendir(directory);
+    struct dirent *entry;
+    if (!dir) return;
+    while ((entry = readdir(dir)) != NULL && rom_entry_count < MAX_ROM_ENTRIES) {
+        struct stat st;
+        rom_entry *rom;
+        if (entry->d_name[0] == '.' || !has_gba_extension(entry->d_name)) continue;
+        rom = &rom_entries[rom_entry_count];
+        if (snprintf(rom->path, sizeof(rom->path), "%s/%s", directory, entry->d_name) >= (int)sizeof(rom->path))
+            continue;
+        if (stat(rom->path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        strncpy(rom->name, entry->d_name, sizeof(rom->name) - 1);
+        rom->name[sizeof(rom->name) - 1] = '\0';
+        strncpy(rom->source, source, sizeof(rom->source) - 1);
+        rom->source[sizeof(rom->source) - 1] = '\0';
+        ++rom_entry_count;
+    }
+    closedir(dir);
+}
+
+static void scan_roms(void) {
+    unsigned port;
+    char path[64], source[8];
+    rom_entry_count = 0;
+    scan_rom_directory("/dev_hdd0/ROMS", "HDD");
+    for (port = 0; port < 8 && rom_entry_count < MAX_ROM_ENTRIES; ++port) {
+        (void)snprintf(path, sizeof(path), "/dev_usb%03u/ROMS", port);
+        (void)snprintf(source, sizeof(source), "USB%03u", port);
+        scan_rom_directory(path, source);
+    }
+}
+
+static int prepare_rom_paths(const rom_entry *rom) {
+    char stem[160];
+    const char *dot = strrchr(rom->name, '.');
+    size_t length = dot ? (size_t)(dot - rom->name) : strlen(rom->name);
+    size_t i, out = 0;
+    if (length >= sizeof(stem)) length = sizeof(stem) - 1;
+    for (i = 0; i < length; ++i) {
+        unsigned char c = (unsigned char)rom->name[i];
+        if (isalnum(c) || c == '-' || c == '_') stem[out++] = (char)c;
+        else if (c == ' ' || c == '.') stem[out++] = '_';
+    }
+    if (!out) return 1;
+    stem[out] = '\0';
+    if (mkdir(SAVE_DIR, 0777) != 0 && errno != EEXIST) {
+        record("STAGE=SAVE_DIRECTORY_CREATE_FAILED\n");
+        return 2;
+    }
+    if (snprintf(current_rom_path, sizeof(current_rom_path), "%s", rom->path) >= (int)sizeof(current_rom_path) ||
+        snprintf(current_save_path, sizeof(current_save_path), "%s/%s_%s.sav", SAVE_DIR, rom->source, stem) >= (int)sizeof(current_save_path) ||
+        snprintf(current_save_temp_path, sizeof(current_save_temp_path), "%s.tmp", current_save_path) >= (int)sizeof(current_save_temp_path))
+        return 3;
+    record("SELECTED_ROM=");
+    record(current_rom_path);
+    record("\n");
+    record("SELECTED_SAVE=");
+    record(current_save_path);
+    record("\n");
+    return 0;
+}
+
+static void draw_rom_menu(unsigned selected, unsigned first) {
+    unsigned i;
+    char line[64];
+    memset(framebuffer, 0, sizeof(framebuffer));
+    for (i = 0; i < GBA_WIDTH; ++i) {
+        menu_pixel((int)i, 0, 0x7BEF);
+        menu_pixel((int)i, 10, 0x39E7);
+        menu_pixel((int)i, 158, 0x7BEF);
+    }
+    menu_text(6, 2, "MGBA ROM SELECTOR", 0xFFFF);
+    (void)snprintf(line, sizeof(line), "%u GBA ROMS FOUND", rom_entry_count);
+    menu_text(6, 14, line, 0x07FF);
+    if (!rom_entry_count) {
+        menu_text(6, 54, "NO GBA FILES FOUND", 0xF800);
+        menu_text(6, 68, "HDD: /ROMS", 0xFFFF);
+        menu_text(6, 78, "USB: /ROMS", 0xFFFF);
+    } else {
+        for (i = 0; i < 13 && first + i < rom_entry_count; ++i) {
+            const rom_entry *rom = &rom_entries[first + i];
+            char short_name[36];
+            size_t n = strlen(rom->name);
+            if (n > 25) {
+                memcpy(short_name, rom->name, 22);
+                memcpy(short_name + 22, "...", 4);
+            } else {
+                memcpy(short_name, rom->name, n + 1);
+            }
+            (void)snprintf(line, sizeof(line), "%c%-5s %s",
+                           first + i == selected ? '>' : ' ',
+                           rom->source, short_name);
+            menu_text(3, 25 + (int)i * 9, line,
+                      first + i == selected ? 0xFFE0 : 0xFFFF);
+        }
+    }
+    menu_text(6, 146, "UP DOWN  X LOAD", 0x07E0);
+    menu_text(6, 150, "START+SELECT EXIT", 0xFFFF);
+}
+
+static int rom_browser_select(uint32_t *current_buffer) {
+    unsigned selected = 0, first = 0;
+    int previous_up = 0, previous_down = 0, previous_cross = 0;
+    scan_roms();
+    record("STAGE=ROM_SCAN_COMPLETE\n");
+    log_number("ROM_BROWSER_COUNT", rom_entry_count);
+    while (running) {
+        padInfo padinfo;
+        padData paddata;
+        int up = 0, down = 0, cross = 0, exit_combo = 0;
+        sysUtilCheckCallback();
+        if (ioPadGetInfo(&padinfo) == 0) {
+            unsigned p;
+            for (p = 0; p < MAX_PADS; ++p) {
+                if (padinfo.status[p] && ioPadGetData(p, &paddata) == 0) {
+                    up = paddata.BTN_UP != 0;
+                    down = paddata.BTN_DOWN != 0;
+                    cross = paddata.BTN_CROSS != 0;
+                    exit_combo = paddata.BTN_START && paddata.BTN_SELECT;
+                    break;
+                }
+            }
+        }
+        if (exit_combo) {
+            running = 0;
+            return 1;
+        }
+        if (up && !previous_up && selected > 0) --selected;
+        if (down && !previous_down && selected + 1 < rom_entry_count) ++selected;
+        if (cross && !previous_cross && rom_entry_count) {
+            int result = prepare_rom_paths(&rom_entries[selected]);
+            if (result) return 2;
+            record("STAGE=ROM_SELECTED\n");
+            return 0;
+        }
+        previous_up = up;
+        previous_down = down;
+        previous_cross = cross;
+        if (selected < first) first = selected;
+        if (selected >= first + 13) first = selected - 12;
+        draw_rom_menu(selected, first);
+        if (wait_flip() != 0) return 3;
+        present_gpu(*current_buffer);
+        if (flip_buffer(buffers[*current_buffer].id) != 0) return 4;
+        *current_buffer ^= 1u;
+    }
+    return 1;
+}
+
 static void cleanup(void) {
     uint32_t i;
     audio_shutdown();
@@ -902,7 +1131,6 @@ int main(void) {
     if (audio_init_port() != 0) {
         record("STAGE=AUDIO_UNAVAILABLE_CONTINUE_SILENT\n");
     }
-    if (init_core() != 0) { cleanup(); return 18; }
     for (i = 0; i < BUFFER_COUNT; ++i) {
         if (make_buffer(i) != 0) {
             record("STAGE=DISPLAY_BUFFER_SETUP_FAILED\n"); cleanup(); return 16;
@@ -935,6 +1163,8 @@ int main(void) {
     record("STAGE=FIRST_FLIP_SUBMITTED\n");
 
     running = 1;
+    if (rom_browser_select(&current) != 0) { cleanup(); return 20; }
+    if (init_core() != 0) { cleanup(); return 18; }
     record("STAGE=CONTINUOUS_LOOP_STARTED\n");
     perf_window_start = perf_now_us();
     while (running) {

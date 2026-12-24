@@ -624,10 +624,51 @@ static int save_snapshot(void) {
     out->close(out);
     free(verify_data);
 
-    if (rename(current_save_temp_path, current_save_path) != 0) {
-        free(save_data);
-        record("STAGE=SAVE_RENAME_FAILED\n");
-        return 5;
+    /* Keep the previous save recoverable if replacement fails. */
+    {
+        char backup[ROM_PATH_CAP + 8];
+        struct stat st;
+        int had_old = 0;
+        if (snprintf(backup, sizeof(backup), "%s.bak", current_save_path) >= (int)sizeof(backup)) {
+            free(save_data); return 6;
+        }
+        if (stat(current_save_path, &st) == 0) {
+            had_old = 1;
+            /* Do not overwrite a backup from an earlier interrupted commit. */
+            if (stat(backup, &st) == 0) {
+                record("STAGE=SAVE_BACKUP_EXISTS\n");
+                free(save_data); return 6;
+            }
+            if (rename(current_save_path, backup) != 0) {
+                log_number("SAVE_BACKUP_ERRNO", errno);
+                free(save_data); return 6;
+            }
+        } else if (errno != ENOENT) {
+            log_number("SAVE_STAT_ERRNO", errno);
+            free(save_data); return 6;
+        }
+        if (rename(current_save_temp_path, current_save_path) != 0) {
+            log_number("SAVE_RENAME_ERRNO", errno);
+            if (had_old && rename(backup, current_save_path) != 0)
+                log_number("SAVE_ROLLBACK_ERRNO", errno);
+            free(save_data); return 7;
+        }
+        {
+            struct VFile *check = VFileOpenFD(current_save_path, O_RDONLY);
+            void *buf = malloc(save_size);
+            int ok = check && buf && check->size(check) == (ssize_t)save_size &&
+                check->read(check, buf, save_size) == (ssize_t)save_size &&
+                memcmp(buf, save_data, save_size) == 0;
+            if (check) check->close(check);
+            free(buf);
+            if (!ok) {
+                record("STAGE=SAVE_COMMIT_VERIFY_FAILED\n");
+                free(save_data); return 8;
+            }
+        }
+        record("STAGE=SAVE_REOPEN_VERIFY_OK\n");
+        if (had_old && unlink(backup) != 0)
+            log_number("SAVE_BACKUP_CLEANUP_ERRNO", errno);
     }
 
     log_u64("SAVE_EXPORTED_SIZE", save_size);

@@ -39,3 +39,12 @@
 ## Criterio de salida
 
 Una fase no se considera terminada por compilar solamente. Debe incluir commit/versión, configuración, pasos reproducibles, log y resultado observado en PS3 física cuando corresponda. Para persistencia, el criterio es recuperar el progreso tras cerrar y relanzar el emulador.
+
+
+## Frontend V1 — rama experimental
+
+- Selector de ROMs `.gba` para `/dev_hdd0/ROMS/` y `/dev_usb000/ROMS/` a `/dev_usb007/ROMS/`.
+- Mantener FAST + RSX/GPU y controles actuales.
+- Guardados por ROM, con origen HDD/USB en el nombre.
+- Validación CI y en PS3 física pendientes.
+- Después del selector: bezel estático inspirado en Pokémon Box, dibujado en los márgenes del back buffer sin modificar el core. Véase [estudio del bezel](architecture/pokemon-box-bezel-study.md).

@@ -28,8 +28,8 @@
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_rom_browser_v1.txt"
 #define BUILD_LABEL "MGBA-PS3-ROM-BROWSER-V1"
 #elif defined(MGBA_RSX_SCALE)
-#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_save_persistence_test.txt"
-#define BUILD_LABEL "MGBA-PS3-SAVE-PERSISTENCE-V1"
+#define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_save_persistence_v2_test.txt"
+#define BUILD_LABEL "MGBA-PS3-SAVE-PERSISTENCE-V2"
 #elif defined(MGBA_AUDIO_FAST)
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_audio_fast_test.txt"
 #define BUILD_LABEL "MGBA-PS3-AUDIO-FAST"

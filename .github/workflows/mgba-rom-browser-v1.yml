@@ -8,7 +8,7 @@ on:
       - "tests/mgba-first-image/**"
   pull_request:
     paths:
-      - ".github/workflows/mgba-save-persistence-ppu.yml"
+      - ".github/workflows/mgba-rom-browser-v1.yml"
       - "tests/mgba-first-image/**"
 permissions:
   contents: read

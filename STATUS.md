@@ -62,3 +62,19 @@ Log: `/dev_hdd0/tmp/mgba_ps3_save_persistence_test.txt`
 3. Analizar por qué 59.9 FPS de presentación coexisten con velocidad de juego percibida como lenta.
 4. Perfilar el core y la espera de sincronización; cambiar una variable por build.
 5. Instrumentar cola de audio y probar el control de reloj en una rama aislada.
+
+
+## Frontend ROM Browser V1 — compilación CI completada
+
+- Rama: `feature/minimal-rom-browser-v1`.
+- Workflow: [mGBA PS3 minimal ROM browser V1](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/51602911004), resultado CI: **success**.
+- Commit compilado: `3f210e3d0d86fcb38956a1cd8f1ee6a169c2808e`.
+- El código fuente `tests/mgba-first-image/source/main.c` del artefacto coincide byte por byte (mismo blob SHA) con el código actual de la rama. Los tres commits posteriores solo actualizaron README, ROADMAP y el estudio del bezel.
+- Artifact: `mgba-ps3-rom-browser-v1`, incluye ELF, SELF, PKG y GNPDRM PKG.
+- APPID de compilación: `MGBA00016`.
+- **Pendiente:** instalar y validar en PS3 física: menú visible, listado HDD, listado USB, navegación, carga de FFTA, vídeo y audio.
+- La compilación conserva las macros `MGBA_AUDIO_FAST` y `MGBA_RSX_SCALE`; esto no equivale a una nueva validación física de esa combinación.
+
+**Guardados:** el navegador asigna nombres separados por ROM/origen, pero el código todavía usa `rename()` al finalizar la exportación. La prueba previa de persistencia en PS3 terminó en `STAGE=SAVE_RENAME_FAILED`; no confiar en la persistencia de esta build ni usarla para una sesión con progreso importante. La corrección y prueba de guardado siguen pendientes.
+
+**Bezel:** no está incluido en este PKG. El escalado actual sigue usando el mayor factor entero; el modo de marco Pokémon Box será una función separada, con un rectángulo de destino menor y sin cambiar el core.

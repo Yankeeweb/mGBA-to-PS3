@@ -704,7 +704,38 @@ static int init_core(void) {
     rom_loaded = 1;
     record("STAGE=ROM_LOAD_OK\n");
     {
-        struct VFile *save_vf = VFileOpenFD(current_save_path, O_CREAT | O_RDWR);
+        char work_path[ROM_PATH_CAP + 8];
+        struct VFile *src = NULL;
+        struct VFile *save_vf;
+        unsigned char copy_buf[4096];
+        struct stat st;
+        if (snprintf(work_path, sizeof(work_path), "%s.work", current_save_path) >= (int)sizeof(work_path)) return 1;
+        /* Never truncate the definitive save. Copy it into the core's private file. */
+        if (stat(current_save_path, &st) == 0) {
+            src = VFileOpenFD(current_save_path, O_RDONLY);
+            if (!src) { record("STAGE=SAVE_SOURCE_OPEN_FAILED\n"); return 1; }
+        } else if (errno != ENOENT) {
+            record("STAGE=SAVE_SOURCE_STAT_FAILED\n"); return 1;
+        }
+        save_vf = VFileOpenFD(work_path, O_CREAT | O_TRUNC | O_RDWR);
+        if (!save_vf) {
+            if (src) src->close(src);
+            record("STAGE=SAVE_WORK_OPEN_FAILED\n"); return 1;
+        }
+        if (src) {
+            ssize_t n;
+            while ((n = src->read(src, copy_buf, sizeof(copy_buf))) > 0) {
+                if (save_vf->write(save_vf, copy_buf, n) != n) {
+                    src->close(src); save_vf->close(save_vf);
+                    record("STAGE=SAVE_WORK_COPY_FAILED\n"); return 1;
+                }
+            }
+            src->close(src);
+            if (n < 0 || save_vf->seek(save_vf, 0, SEEK_SET) < 0) {
+                save_vf->close(save_vf); record("STAGE=SAVE_WORK_COPY_FAILED\n"); return 1;
+            }
+        }
+        record("STAGE=SAVE_WORK_READY\n");
         ssize_t existing_size;
         if (!save_vf) {
             record("STAGE=SAVE_FILE_OPEN_FAILED\n");

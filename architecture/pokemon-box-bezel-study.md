@@ -27,7 +27,7 @@ For 16:9 output:
 - At 1920×1080, a 3:2 viewport can be 1440×960 (integer scale 6×), centered with 240 px side margins and 60 px top/bottom margins. A decorative bezel can occupy the outer canvas, with a clear aperture exactly matching the viewport.
 - At other resolutions, compute the aperture from the actual video mode and preserve the 3:2 ratio. Never assume 1080p.
 
-The current implementation scales to the largest integer fit and centers it. A future bezel must either use that exact computed aperture or explicitly select a separate viewport policy. The first implementation should retain the current aperture.
+The current implementation scales to the largest integer fit and centers it. A bezel mode should deliberately use one integer step less than the maximum fit (minimum 2×), creating a proper frame aperture while keeping pixels sharp: 1080p uses 5× (1200×800), 720p uses 3× (720×480), and 480p uses 2× (480×320). Center that aperture inside a 4:3 panel. Keep the no-bezel mode on the current maximum-fit policy.
 
 ## Theme plan
 

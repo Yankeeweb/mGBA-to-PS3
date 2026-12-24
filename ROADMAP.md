@@ -18,14 +18,15 @@
 - [x] Presentar imagen visible mediante RSX/GPU con escalado.
 - [x] Integrar entrada DualShock 3.
 - [x] Integrar salida de audio PS3 y obtener sonido audible.
-- [x] Probar save state: guardar durante una batalla, volver al menú principal y cargar el estado correctamente.
+- [x] Probar la mecánica de guardado de suspensión propia de FFTA: guardar durante batalla, volver al menú principal y cargar desde el juego.
 - [ ] Confirmar velocidad GBA completa y sostenida en juego real.
 - [ ] Ajustar sincronización de audio sin afectar velocidad ni introducir cortes.
 - [ ] Validar salida Start + Select en sesión prolongada.
 
-## Fase 3 — Persistencia del cartucho y compatibilidad
-- [ ] Corregir `SAVE_RENAME_FAILED` en la prueba de persistencia V1.
-- [ ] Validar SRAM/Flash/EEPROM en PS3 física mediante ciclo guardar/salir/relanzar/continuar.
+## Fase 3 — Persistencia y compatibilidad
+- [ ] Comprobar que el guardado de suspensión de FFTA sobrevive al cierre completo y reapertura de mGBA.
+- [ ] Corregir `SAVE_RENAME_FAILED` en la prueba técnica de persistencia V1.
+- [ ] Validar el guardado interno del cartucho mediante pruebas funcionales separadas.
 - [ ] Confirmar que el guardado no se corrompe ante salida normal y reinicio.
 - [ ] Probar más ROMs y documentar compatibilidad por juego.
 - [ ] Verificar RTC con títulos que lo utilicen.
@@ -40,4 +41,4 @@
 
 ## Criterio de salida
 
-Una fase no se considera terminada por compilar solamente. Debe incluir commit/versión, configuración, pasos reproducibles y resultado observado en PS3 física cuando corresponda. Los save states y los guardados internos del cartucho se prueban y registran como funciones separadas.
+Una fase no se considera terminada por compilar solamente. Debe incluir commit/versión, configuración, pasos reproducibles y resultado observado en PS3 física cuando corresponda. Las mecánicas de guardado del propio juego y las pruebas técnicas del frontend se registran por separado.

@@ -604,6 +604,13 @@ static int save_snapshot(void) {
         record("STAGE=SAVE_VERIFY_FAILED\n");
         return 4;
     }
+    if (!out->sync(out, NULL, 0)) {
+        out->close(out);
+        free(verify_data);
+        free(save_data);
+        record("STAGE=SAVE_TEMP_SYNC_FAILED\\n");
+        return 5;
+    }
     out->close(out);
     free(verify_data);
 

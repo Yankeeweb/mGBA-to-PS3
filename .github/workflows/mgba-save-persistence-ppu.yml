@@ -2,7 +2,7 @@ name: mGBA PS3 persistent save test
 on:
   workflow_dispatch:
   push:
-    branches: [ feature/persistent-gba-save-v1 ]
+    branches: [ experiment/save-commit-backup-v3 ]
     paths:
       - ".github/workflows/mgba-save-persistence-ppu.yml"
       - "tests/mgba-first-image/**"
@@ -70,11 +70,11 @@ jobs:
       - name: Build FAST plus RSX GPU save-persistence test
         run: |
           set -euxo pipefail
-          target=mgba_ps3_save_persistence
+          target=mgba_ps3_save_persistence_v2
           flags="-DMGBA_AUDIO_FAST -DMGBA_RSX_SCALE"
           make -C tests/mgba-first-image clean TARGET="$target"
           make -C tests/mgba-first-image all TARGET="$target" EXTRA_CFLAGS="$flags"
-          make -C tests/mgba-first-image pkg TARGET="$target" APPID=MGBA00015 "TITLE=mGBA PS3 Save Persistence Test" EXTRA_CFLAGS="$flags" 2>&1 | tee save-persistence-build.log
+          make -C tests/mgba-first-image pkg TARGET="$target" APPID=MGBA00017 "TITLE=mGBA PS3 Save Persistence Test V2" EXTRA_CFLAGS="$flags" 2>&1 | tee save-persistence-build.log
           cp "tests/mgba-first-image/$target.elf" .
           cp "tests/mgba-first-image/$target.self" .
           cp "tests/mgba-first-image/$target.pkg" .
@@ -86,13 +86,13 @@ jobs:
       - name: Upload save-persistence package
         uses: actions/upload-artifact@v4
         with:
-          name: mgba-ps3-save-persistence-v1
+          name: mgba-ps3-save-persistence-v2
           if-no-files-found: error
           path: |
-            mgba_ps3_save_persistence.elf
-            mgba_ps3_save_persistence.self
-            mgba_ps3_save_persistence.pkg
-            mgba_ps3_save_persistence.gnpdrm.pkg
+            mgba_ps3_save_persistence_v2.elf
+            mgba_ps3_save_persistence_v2.self
+            mgba_ps3_save_persistence_v2.pkg
+            mgba_ps3_save_persistence_v2.gnpdrm.pkg
             save-persistence-elf-header.txt
             mgba-core-build.log
             save-persistence-build.log

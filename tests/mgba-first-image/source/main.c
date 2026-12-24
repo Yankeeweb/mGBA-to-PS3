@@ -608,7 +608,7 @@ static int save_snapshot(void) {
         out->close(out);
         free(verify_data);
         free(save_data);
-        record("STAGE=SAVE_TEMP_SYNC_FAILED\\n");
+        record("STAGE=SAVE_TEMP_SYNC_FAILED\n");
         return 5;
     }
     out->close(out);

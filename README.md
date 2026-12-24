@@ -51,9 +51,9 @@ Detalles: [SAVE-PERSISTENCE-V1](tests/mgba-first-image/SAVE-PERSISTENCE-V1.md).
 
 ## Frontend experimental
 
-La rama `feature/minimal-rom-browser-v1` incorpora el primer selector de ROMs `.gba` para HDD y USB, con compilación separada FAST + RSX/GPU. Aún está pendiente de CI y prueba en PS3 física. Diseño y criterios: [ROM Browser V1](architecture/minimal-rom-browser-v1.md).
+La rama `feature/minimal-rom-browser-v1` incorpora el primer selector de ROMs `.gba` para HDD y USB. La compilación CI FAST + RSX/GPU terminó correctamente y generó PKG (workflow [51602911004](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/51602911004)); la validación en PS3 física sigue pendiente. El código del paquete coincide con el código fuente actual de la rama. **No confiar todavía en los guardados:** la exportación usa `rename()` y la prueba previa de persistencia falló en `SAVE_RENAME_FAILED`. Diseño y criterios: [ROM Browser V1](architecture/minimal-rom-browser-v1.md).
 
-Estudio de marco visual inspirado en Pokémon Box: [Pokémon Box-inspired bezel](architecture/pokemon-box-bezel-study.md).
+El PKG V1 no incluye bezel. El marco visual inspirado en Pokémon Box se mantiene como una función gráfica separada, posterior a la validación del selector. Estudio: [Pokémon Box-inspired bezel](architecture/pokemon-box-bezel-study.md).
 
 ## Principios de ingeniería
 

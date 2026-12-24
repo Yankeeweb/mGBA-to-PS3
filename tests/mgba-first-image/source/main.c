@@ -922,6 +922,17 @@ static void menu_text(int x, int y, const char *text, uint16_t color) {
             else if (c == '>') { punctuation[0]=0x08; punctuation[1]=0x14; punctuation[2]=0x22; }
             else if (c == '<') { punctuation[2]=0x22; punctuation[3]=0x14; punctuation[4]=0x08; }
             else if (c == '?') { punctuation[0]=0x02; punctuation[1]=0x01; punctuation[2]=0x59; punctuation[3]=0x09; punctuation[4]=0x06; }
+            else if (c == '!') punctuation[2] = 0x5F;
+            else if (c == '\'') punctuation[1] = punctuation[2] = 0x03;
+            else if (c == '"') { punctuation[1]=0x03; punctuation[3]=0x03; }
+            else if (c == ',') punctuation[2] = 0x60;
+            else if (c == '+') { punctuation[1]=0x08; punctuation[2]=0x1C; punctuation[3]=0x08; }
+            else if (c == '(') { punctuation[1]=0x3E; punctuation[2]=0x41; }
+            else if (c == ')') { punctuation[2]=0x41; punctuation[3]=0x3E; }
+            else if (c == '[') { punctuation[1]=0x7F; punctuation[2]=0x41; }
+            else if (c == ']') { punctuation[2]=0x41; punctuation[3]=0x7F; }
+            else if (c == ' ') { /* intentional blank spacing */ }
+            else { punctuation[0]=0x02; punctuation[1]=0x01; punctuation[2]=0x59; punctuation[3]=0x09; punctuation[4]=0x06; }
             glyph = punctuation;
         }
 
@@ -1039,8 +1050,8 @@ static void draw_rom_menu(unsigned selected, unsigned first) {
             size_t used = 0;
             unsigned chars = 0;
             int shortened = 0;
-            /* 44 code points leave room for source label and selector. */
-            while (*namep && chars < 44) {
+            /* 48 code points leave room for source label and selector. */
+            while (*namep && chars < 48) {
                 unsigned bytes = (*namep < 0x80) ? 1u :
                     ((*namep & 0xE0) == 0xC0 ? 2u :
                     ((*namep & 0xF0) == 0xE0 ? 3u :

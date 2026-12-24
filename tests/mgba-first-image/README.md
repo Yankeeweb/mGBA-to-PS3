@@ -1,6 +1,6 @@
-# mGBA PS3 audio + controller integration test — event queue V2
+# mGBA PS3 audio + controller integration test
 
-This candidate is based on feature/gba-pad-input-loop and adds the isolated PS3 audio output path from feature/audio-ps3-frontend. It keeps the existing RSX presentation and DualShock 3 input loop together in one package.
+This test line combines the PS3 RSX/GPU presentation path, DualShock 3 input and mGBA audio output. The FAST + GPU candidate is the current comparison baseline; do not replace the visible GPU video path with CPU blitting.
 
 ## Controller mapping
 
@@ -17,28 +17,30 @@ This candidate is based on feature/gba-pad-input-loop and adds the isolated PS3 
 
 ## Audio path
 
-- mGBA sends stereo signed 16-bit samples through mAVStream.postAudioBuffer.
-- The frontend drains mGBA's audio buffer after each audio batch.
-- Linear resampling converts the core rate (normally 32,768 Hz) to 48,000 Hz.
+- mGBA sends stereo signed 16-bit samples through `mAVStream.postAudioBuffer`.
+- The frontend drains the core audio buffer and resamples from the GBA rate (normally 32,768 Hz) to 48,000 Hz.
 - The PS3 audio notification event queue drives a dedicated PPU audio worker.
-- The worker interprets `readIndex` as the address of the 64-bit playback counter, matching the separately audible Tone Diagnostic V1 path.
-- Four 256-frame blocks are kept ahead of playback.
-- A single-producer/single-consumer ring queue transfers resampled samples from the mGBA callback to the audio worker.
-- The core audio rate (normally 32,768 Hz) is linearly resampled to 48,000 Hz.
-- If audio initialization fails, video and controller input continue silently.
+- The worker uses the playback counter mechanism verified by the standalone audible Tone Diagnostic V1.
+- A producer/consumer ring queue transfers samples from the mGBA callback to the audio worker.
+- If audio initialization fails, video and controller input should continue silently.
 
-## Hardware test
+## Hardware observations
 
-This is an experimental V2 source candidate. The standalone PS3 tone test was heard on the console, but this integrated build still requires a successful CI build and direct hardware validation.
+- The standalone tone diagnostic was audible on the user's PS3.
+- The integrated mGBA audio path subsequently produced audible game sound.
+- The user still reports slow overall gameplay. Audible output is not proof of correct synchronization or full-speed emulation.
+- FAST + GPU and VIDEO-B GPU test logs showed approximately 59.9 presentation FPS. This must not be treated as proof of 100% GBA emulation speed.
+- FAST + GPU wrote 79,092 audio blocks in the measured TXT. Preserve that corrected count in comparisons.
 
-1. Use the same known test ROM at /dev_hdd0/ROMS/mgba_test.gba (Final Fantasy Tactics Advance).
-2. Launch mGBA PS3 audio + controller test.
-3. Use the DualShock 3 to move through the in-game language selection menu.
-4. Listen for the menu selection/confirmation sound while confirming the image remains undistorted.
-5. Exit with Start + Select.
+## Next measurements
 
-Log: `/dev_hdd0/tmp/mgba_ps3_audio_pad_test.txt`.
+Record, for equal-duration runs and the same game scene:
+- Core frames/cycles and elapsed wall-clock time.
+- Presentation FPS and flip wait separately.
+- Audio queue occupancy (minimum/maximum/average).
+- Samples produced, consumed, dropped, and underrun frames.
+- Audible clicks, gaps, latency, and subjective gameplay speed.
 
-Expected additional audio diagnostics: `AUDIO_EVENTS_RECEIVED`, `AUDIO_BLOCKS_WRITTEN`, `AUDIO_LATE_BLOCKS`, `AUDIO_SAMPLES_QUEUED`, `AUDIO_QUEUE_DROPPED`, and `AUDIO_UNDERRUN_FRAMES`.
+Do not introduce adaptive rate control until these measurements are available. Any rate-control experiment must use a separate branch/build and preserve the current known-visible video path.
 
-Logs can confirm callbacks, port startup, and queued samples. Only direct listening on the PS3 can confirm audible sound.
+Log for the earlier integrated audio test: `/dev_hdd0/tmp/mgba_ps3_audio_pad_test.txt`.

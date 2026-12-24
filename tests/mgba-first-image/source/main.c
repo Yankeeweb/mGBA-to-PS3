@@ -868,13 +868,49 @@ static void menu_pixel(int x, int y, uint16_t color) {
         framebuffer[y * GBA_WIDTH + x] = (mColor)color;
 }
 
+/* Decode UTF-8 for display only; ROM paths retain their original bytes. */
+static unsigned menu_utf8_next(const unsigned char **cursor) {
+    const unsigned char *p = *cursor;
+    unsigned cp;
+    if (!p[0]) return 0;
+    if (p[0] < 0x80) { *cursor = p + 1; return p[0]; }
+    if ((p[0] & 0xE0) == 0xC0 && (p[1] & 0xC0) == 0x80) {
+        cp = ((unsigned)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+        *cursor = p + 2; return cp;
+    }
+    if ((p[0] & 0xF0) == 0xE0 && (p[1] & 0xC0) == 0x80 &&
+        (p[2] & 0xC0) == 0x80) {
+        cp = ((unsigned)(p[0] & 0x0F) << 12) |
+             ((unsigned)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+        *cursor = p + 3; return cp;
+    }
+    *cursor = p + 1;
+    return '?';
+}
+
 static void menu_text(int x, int y, const char *text, uint16_t color) {
-    while (*text && x < GBA_WIDTH - 5) {
-        unsigned char c = (unsigned char)*text++;
+    const unsigned char *p = (const unsigned char *)text;
+    while (*p && x < GBA_WIDTH - 3) {
+        unsigned cp = menu_utf8_next(&p);
+        unsigned char c = (unsigned char)cp;
         const uint8_t *glyph = NULL;
         uint8_t punctuation[5] = {0,0,0,0,0};
+        int accent = 0;
         unsigned col, row;
-        if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
+        if (cp >= 0x00C0 && cp <= 0x00C5) { c = 'A'; accent = cp == 0x00C3 ? 2 : 1; }
+        else if (cp == 0x00C7) { c = 'C'; accent = 3; }
+        else if (cp >= 0x00C8 && cp <= 0x00CB) { c = 'E'; accent = 1; }
+        else if (cp >= 0x00CC && cp <= 0x00CF) { c = 'I'; accent = 1; }
+        else if (cp >= 0x00D1 && cp <= 0x00D6) { c = cp == 0x00D1 ? 'N' : 'O'; accent = cp == 0x00D1 ? 4 : (cp == 0x00D6 ? 5 : 0); }
+        else if (cp >= 0x00D9 && cp <= 0x00DC) { c = 'U'; accent = cp == 0x00DC ? 5 : (cp == 0x00DA ? 1 : 0); }
+        else if (cp >= 0x00E0 && cp <= 0x00E5) { c = 'A'; accent = cp == 0x00E3 ? 2 : 1; }
+        else if (cp == 0x00E7) { c = 'C'; accent = 3; }
+        else if (cp >= 0x00E8 && cp <= 0x00EB) { c = 'E'; accent = 1; }
+        else if (cp >= 0x00EC && cp <= 0x00EF) { c = 'I'; accent = 1; }
+        else if (cp >= 0x00F1 && cp <= 0x00F6) { c = cp == 0x00F1 ? 'N' : 'O'; accent = cp == 0x00F1 ? 4 : (cp == 0x00F6 ? 5 : 0); }
+        else if (cp >= 0x00F9 && cp <= 0x00FC) { c = 'U'; accent = cp == 0x00FC ? 5 : (cp == 0x00FA ? 1 : 0); }
+        else if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
+
         if (c >= 'A' && c <= 'Z') glyph = font5x7[c - 'A'];
         else if (c >= '0' && c <= '9') glyph = font5x7[26 + c - '0'];
         else {
@@ -885,12 +921,25 @@ static void menu_text(int x, int y, const char *text, uint16_t color) {
             else if (c == ':') { punctuation[2]=0x24; }
             else if (c == '>') { punctuation[0]=0x08; punctuation[1]=0x14; punctuation[2]=0x22; }
             else if (c == '<') { punctuation[2]=0x22; punctuation[3]=0x14; punctuation[4]=0x08; }
+            else if (c == '?') { punctuation[0]=0x02; punctuation[1]=0x01; punctuation[2]=0x59; punctuation[3]=0x09; punctuation[4]=0x06; }
             glyph = punctuation;
         }
-        for (col = 0; col < 5; ++col)
-            for (row = 0; row < 7; ++row)
-                if (glyph[col] & (1u << row)) menu_pixel(x + (int)col, y + (int)row, color);
-        x += 6;
+
+        /* Compact 3x5 rendering: the 240x160 menu is later enlarged by RSX. */
+        for (col = 0; col < 3; ++col) {
+            unsigned source_col = col * 2;
+            for (row = 0; row < 5; ++row) {
+                static const unsigned source_rows[5] = {0,1,3,5,6};
+                if (glyph[source_col] & (1u << source_rows[row]))
+                    menu_pixel(x + (int)col, y + (int)row, color);
+            }
+        }
+        if (accent == 1) menu_pixel(x + 1, y - 1, color); /* acute accent */
+        else if (accent == 2) { menu_pixel(x, y - 1, color); menu_pixel(x + 2, y - 2, color); }
+        else if (accent == 3) menu_pixel(x + 1, y + 5, color); /* cedilla */
+        else if (accent == 4) { menu_pixel(x, y - 1, color); menu_pixel(x + 2, y - 1, color); } /* tilde */
+        else if (accent == 5) { menu_pixel(x, y - 1, color); menu_pixel(x + 2, y - 1, color); } /* diaeresis */
+        x += 4;
     }
 }
 
@@ -943,7 +992,8 @@ static int prepare_rom_paths(const rom_entry *rom) {
     if (length >= sizeof(stem)) length = sizeof(stem) - 1;
     for (i = 0; i < length; ++i) {
         unsigned char c = (unsigned char)rom->name[i];
-        if (isalnum(c) || c == '-' || c == '_') stem[out++] = (char)c;
+        /* Keep UTF-8 bytes intact in the save basename; PS3 paths are byte strings. */
+        if (isalnum(c) || c >= 0x80 || c == '-' || c == '_') stem[out++] = (char)c;
         else if (c == ' ' || c == '.') stem[out++] = '_';
     }
     if (!out) return 1;
@@ -984,14 +1034,32 @@ static void draw_rom_menu(unsigned selected, unsigned first) {
     } else {
         for (i = 0; i < 13 && first + i < rom_entry_count; ++i) {
             const rom_entry *rom = &rom_entries[first + i];
-            char short_name[36];
-            size_t n = strlen(rom->name);
-            if (n > 25) {
-                memcpy(short_name, rom->name, 22);
-                memcpy(short_name + 22, "...", 4);
-            } else {
-                memcpy(short_name, rom->name, n + 1);
+            char short_name[256];
+            const unsigned char *namep = (const unsigned char *)rom->name;
+            size_t used = 0;
+            unsigned chars = 0;
+            int shortened = 0;
+            /* 44 code points leave room for source label and selector. */
+            while (*namep && chars < 44) {
+                unsigned bytes = (*namep < 0x80) ? 1u :
+                    ((*namep & 0xE0) == 0xC0 ? 2u :
+                    ((*namep & 0xF0) == 0xE0 ? 3u :
+                    ((*namep & 0xF8) == 0xF0 ? 4u : 1u)));
+                unsigned j;
+                for (j = 1; j < bytes; ++j)
+                    if ((namep[j] & 0xC0) != 0x80) { bytes = 1; break; }
+                if (used + bytes + 4 >= sizeof(short_name)) break;
+                memcpy(short_name + used, namep, bytes);
+                used += bytes;
+                namep += bytes;
+                ++chars;
             }
+            shortened = *namep != 0;
+            if (shortened) {
+                memcpy(short_name + used, "...", 3);
+                used += 3;
+            }
+            short_name[used] = '\0';
             (void)snprintf(line, sizeof(line), "%c%-5s %s",
                            first + i == selected ? '>' : ' ',
                            rom->source, short_name);

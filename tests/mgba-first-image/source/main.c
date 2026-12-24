@@ -663,6 +663,17 @@ static int save_snapshot(void) {
             free(buf);
             if (!ok) {
                 record("STAGE=SAVE_COMMIT_VERIFY_FAILED\n");
+                /* A failed post-commit check must not destroy the last good save. */
+                if (unlink(current_save_path) != 0)
+                    log_number("SAVE_BAD_FILE_REMOVE_ERRNO", errno);
+                if (had_old) {
+                    if (rename(backup, current_save_path) != 0) {
+                        log_number("SAVE_ROLLBACK_ERRNO", errno);
+                        record("STAGE=SAVE_ROLLBACK_FAILED_KEEP_BACKUP\n");
+                    } else {
+                        record("STAGE=SAVE_ROLLBACK_OK\n");
+                    }
+                }
                 free(save_data); return 8;
             }
         }

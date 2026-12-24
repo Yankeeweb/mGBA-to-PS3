@@ -1028,7 +1028,7 @@ static int prepare_rom_paths(const rom_entry *rom) {
 
 static void draw_rom_menu(unsigned selected, unsigned first) {
     unsigned i;
-    char line[64];
+    char line[256];
     memset(framebuffer, 0, sizeof(framebuffer));
     for (i = 0; i < GBA_WIDTH; ++i) {
         menu_pixel((int)i, 0, 0x7BEF);

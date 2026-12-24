@@ -1,0 +1,98 @@
+name: mGBA PS3 minimal ROM browser V1
+on:
+  workflow_dispatch:
+  push:
+    branches: [ feature/minimal-rom-browser-v1 ]
+    paths:
+      - ".github/workflows/mgba-rom-browser-v1.yml"
+      - "tests/mgba-first-image/**"
+  pull_request:
+    paths:
+      - ".github/workflows/mgba-save-persistence-ppu.yml"
+      - "tests/mgba-first-image/**"
+permissions:
+  contents: read
+jobs:
+  build-save-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev cmake
+      - name: Download PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Checkout pinned mGBA and add FD VFS backend
+        run: |
+          git clone --filter=blob:none https://github.com/mgba-emu/mgba.git mgba
+          git -C mgba checkout 52de910807c0178d6cfb088aa350952569e8f08f
+          sed -i '/^set(CORE_VFS_SRC /a list(APPEND CORE_VFS_SRC $ENV{GITHUB_WORKSPACE}/mgba/src/util/vfs/vfs-fd.c)' mgba/CMakeLists.txt
+      - name: Configure PPU toolchain
+        run: |
+          cat > ps3-ppu-toolchain.cmake <<'EOF'
+          set(CMAKE_SYSTEM_NAME Generic)
+          set(CMAKE_SYSTEM_PROCESSOR powerpc64)
+          set(CMAKE_C_COMPILER "$ENV{PS3DEV}/ppu/bin/ppu-gcc")
+          set(CMAKE_CXX_COMPILER "$ENV{PS3DEV}/ppu/bin/ppu-g++")
+          set(CMAKE_AR "$ENV{PS3DEV}/ppu/bin/ppu-ar" CACHE FILEPATH "")
+          set(CMAKE_RANLIB "$ENV{PS3DEV}/ppu/bin/ppu-ranlib" CACHE FILEPATH "")
+          set(PS3_FLAGS "-U__STRICT_ANSI__ -DPATH_MAX=4096 -mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -I$ENV{PS3DEV}/ppu/include -DCOLOR_16_BIT -DCOLOR_5_6_5 -DENABLE_VFS_FD")
+          set(CMAKE_C_FLAGS_INIT "${PS3_FLAGS}")
+          set(CMAKE_CXX_FLAGS_INIT "${PS3_FLAGS}")
+          set(CMAKE_FIND_ROOT_PATH $ENV{PS3DEV}/ppu $ENV{PS3DEV}/portlibs/ppu)
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+          set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+          EOF
+      - name: Build pinned GBA core
+        run: |
+          set -euxo pipefail
+          cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
+          cmake --build mgba-build --parallel 2 2>&1 | tee mgba-core-build.log
+          test -s mgba-build/libmgba.a
+      - name: Build FAST + RSX GPU ROM browser package
+        run: |
+          set -euxo pipefail
+          target=mgba_ps3_rom_browser_v1
+          flags="-DMGBA_AUDIO_FAST -DMGBA_RSX_SCALE -DMGBA_ROM_BROWSER"
+          make -C tests/mgba-first-image clean TARGET="$target"
+          make -C tests/mgba-first-image all TARGET="$target" EXTRA_CFLAGS="$flags"
+          make -C tests/mgba-first-image pkg TARGET="$target" APPID=MGBA00016 "TITLE=mGBA PS3 ROM Browser V1" EXTRA_CFLAGS="$flags" 2>&1 | tee rom-browser-build.log
+          cp "tests/mgba-first-image/$target.elf" .
+          cp "tests/mgba-first-image/$target.self" .
+          cp "tests/mgba-first-image/$target.pkg" .
+          cp "tests/mgba-first-image/$target.gnpdrm.pkg" .
+          file "$target.elf"
+          readelf -h "$target.elf" | tee rom-browser-elf-header.txt
+          grep -q "ELF64" rom-browser-elf-header.txt
+          grep -q "PowerPC64" save-persistence-elf-header.txt
+      - name: Upload save-persistence package
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-rom-browser-v1
+          if-no-files-found: error
+          path: |
+            mgba_ps3_save_persistence.elf
+            mgba_ps3_save_persistence.self
+            mgba_ps3_save_persistence.pkg
+            mgba_ps3_save_persistence.gnpdrm.pkg
+            save-persistence-elf-header.txt
+            mgba-core-build.log
+            rom-browser-build.log

@@ -14,7 +14,7 @@ static void expect_sequence(const unsigned char *text,
 int main(void) {
     static const unsigned char spanish[] = "Pokémon ñ ¿Qué?";
     static const uint32_t spanish_cp[] = {
-        'P','o','k','e',0x00F3,'m','o','n',' ',0x00F1,' ',0x00BF,'Q','u',0x00E9,'?'
+        'P','o','k',0x00E9,'m','o','n',' ',0x00F1,' ',0x00BF,'Q','u',0x00E9,'?'
     };
     static const unsigned char japanese[] =
         "ポケットモンスター エメラルド";

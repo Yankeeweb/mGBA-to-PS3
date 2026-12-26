@@ -1,0 +1,54 @@
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include "../../mgba-first-image/source/frontend_unicode.h"
+
+static void expect_sequence(const unsigned char *text,
+                            const uint32_t *expected, unsigned count) {
+    const unsigned char *p = text;
+    unsigned i;
+    for (i = 0; i < count; ++i) assert(frontend_utf8_next(&p) == expected[i]);
+    assert(*p == 0);
+}
+
+int main(void) {
+    static const unsigned char spanish[] = "Pokémon ñ ¿Qué?";
+    static const uint32_t spanish_cp[] = {
+        'P','o','k','e',0x00F3,'m','o','n',' ',0x00F1,' ',0x00BF,'Q','u',0x00E9,'?'
+    };
+    static const unsigned char japanese[] =
+        "ポケットモンスター エメラルド";
+    static const uint32_t japanese_cp[] = {
+        0x30DD,0x30B1,0x30C3,0x30C8,0x30E2,0x30F3,0x30B9,0x30BF,0x30FC,
+        ' ',0x30A8,0x30E1,0x30E9,0x30EB,0x30C9
+    };
+    static const unsigned char invalid_overlong[] = {0xC0,0xAF,0};
+    static const unsigned char invalid_surrogate[] = {0xED,0xA0,0x80,0};
+    static const unsigned char invalid_too_high[] = {0xF4,0x90,0x80,0x80,0};
+    static const unsigned char truncated[] = {0xE3,0x81,0};
+    const unsigned char *p;
+
+    expect_sequence(spanish, spanish_cp,
+                    (unsigned)(sizeof(spanish_cp)/sizeof(spanish_cp[0])));
+    expect_sequence(japanese, japanese_cp,
+                    (unsigned)(sizeof(japanese_cp)/sizeof(japanese_cp[0])));
+
+    p = invalid_overlong;
+    assert(frontend_utf8_next(&p) == 0xFFFDu && p == invalid_overlong + 1);
+    assert(frontend_utf8_next(&p) == 0xFFFDu && p == invalid_overlong + 2);
+
+    p = invalid_surrogate;
+    assert(frontend_utf8_next(&p) == 0xFFFDu && p == invalid_surrogate + 1);
+
+    p = invalid_too_high;
+    assert(frontend_utf8_next(&p) == 0xFFFDu && p == invalid_too_high + 1);
+
+    p = truncated;
+    assert(frontend_utf8_next(&p) == 0xFFFDu && p == truncated + 1);
+    assert(frontend_utf8_next(&p) == 0xFFFDu && p == truncated + 2);
+
+    assert(frontend_unicode_is_japanese(0x30DD));
+    assert(frontend_unicode_is_japanese(0x4E00)); /* replaced below */
+    puts("frontend Unicode decoder tests: PASS");
+    return 0;
+}

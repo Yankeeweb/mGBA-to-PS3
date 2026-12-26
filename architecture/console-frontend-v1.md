@@ -336,3 +336,34 @@ El frontend debe mantener fallback visible si falta un glifo o la fuente del fir
 
 
 **CI confirmado:** la ejecución de GitHub Actions `52010933453` terminó en `success` para el commit `1a4e45267d30cb9ca1b508daebf45696cc318c59`. Compiló con `-std=c99 -Wall -Wextra -Werror -pedantic` y ejecutó correctamente los casos de español, japonés, Unicode suplementario y secuencias inválidas. La ejecución anterior falló únicamente por la ruta relativa incorrecta del include; esa ruta fue corregida antes de la ejecución verde. Esta CI valida el decodificador en host, no el renderer ni la fuente de PS3.
+
+
+## Tercer incremento: identificar ROMs japonesas aunque el archivo esté romanizado
+
+La biblioteca no debe depender del nombre visible del archivo para reconocer el juego. El usuario ya dispone de ROMs japonesas, pero sus archivos tienen nombres romanizados o no japoneses; por lo tanto, la prueba correcta es identificar el contenido de cada ROM y resolver un título de presentación por separado.
+
+### Modelo de datos
+
+Cada entrada de biblioteca debe conservar tres campos distintos:
+
+1. `file_name`: nombre exacto encontrado en HDD/USB; nunca se modifica.
+2. `header_identity`: datos técnicos leídos de la cabecera GBA (título interno ASCII, game code, maker code y versión).
+3. `display_title`: título localizado/original obtenido de un catálogo verificado. Si no hay coincidencia, se usa el nombre de archivo y se puede mostrar el título interno como dato secundario.
+
+La cabecera GBA comienza en `0xA0`; el título interno ocupa 12 bytes, el game code está en `0xAC`, el maker code en `0xB0` y la versión en `0xBC`. Esos campos son identificadores heredados y no deben tratarse como el título japonés Unicode: no se puede asumir que contienen kanji o kana.
+
+### Identificación por contenido
+
+Para diferenciar revisiones que comparten game code, el catálogo debe poder usar tamaño de ROM + game code + CRC32 como clave inicial de búsqueda. CRC32 es un identificador práctico para catálogo, no una prueba criptográfica; si se necesita resolver colisiones o fuentes ambiguas, se añadirá una huella SHA-1/SHA-256 validada contra una base de datos externa. No se debe descargar metadatos ni hacer I/O de red durante el juego.
+
+El primer incremento implementado es deliberadamente independiente del navegador:
+- `source/frontend_rom_id.h` extrae los campos estándar de la cabecera GBA desde un buffer.
+- El mismo archivo incluye CRC32 IEEE incremental, para poder calcular la suma leyendo la ROM por bloques sin reservar toda la ROM en memoria.
+- `tests/frontend-rom-id/test_frontend_rom_id.c` comprueba cabecera, recorte de espacios, rechazo de prefijos demasiado cortos y CRC32 con el vector estándar `123456789` → `CBF43926`.
+- El workflow host ahora compila y ejecuta estas pruebas junto con las pruebas UTF-8.
+
+### Próximo paso de integración
+
+Crear un diagnóstico de catálogo que recorra las ROMs ya instaladas, lea solo la cabecera y calcule CRC32/tamaño por bloques, y escriba un informe en `/dev_hdd0/tmp/`. Ese informe permitirá construir un mapa de títulos japoneses para las ROMs reales del usuario sin cambiar nombres ni mover archivos. Después se incorporará una base de datos versionada de títulos con fuente y nivel de confianza.
+
+**Límite actual:** todavía no existe una base de datos de títulos japoneses integrada, el navegador no muestra aún títulos localizados y no se ha probado el lector de cabeceras en PS3 física. Los helpers están cubiertos por pruebas host cuando el workflow termine correctamente.

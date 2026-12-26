@@ -5,7 +5,7 @@ on:
     branches: [ feature/console-frontend-v1 ]
     paths:
       - "tests/mgba-first-image/source/frontend_unicode.h"
-      - "tests/frontend-unicode/**"
+      - "tests/frontend-unicode/**"\n      - "tests/frontend-rom-id/**"\n      - "tests/mgba-first-image/source/frontend_rom_id.h"
       - ".github/workflows/frontend-unicode.yml"
   pull_request:
     paths:

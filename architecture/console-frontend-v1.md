@@ -316,3 +316,20 @@ No elegir todavía entre:
 2. fuente CJK incluida en el paquete, rasterizada fuera del frame loop y con atlas/cache bajo demanda.
 
 La decisión se toma después de un probe que confirme cobertura de los títulos de prueba (`ポケットモンスター エメラルド`, `ファイナルファンタジータクティクスアドバンス`, `星のカービィ`) y coste de memoria. El renderer de menú actual sigue siendo 240×160 y no ha sido reemplazado.
+
+
+### Hallazgo adicional: fuente Unicode nativa del firmware PS3
+
+La inspección de los headers públicos de PSL1GHT confirma que el firmware expone conjuntos de fuentes mediante `libfont`, con `FONT_MAP_UNICODE` y `FONT_TYPE_NEWRODIN_GOTHIC_JP_SET`. También existen variantes combinadas NewRodin/Latin y conjuntos de caracteres japoneses. Esta vía podría evitar distribuir una fuente CJK grande dentro del PKG.
+
+No se debe integrar como si ya estuviera validada: un proyecto de referencia con una implementación detallada de `libfont` documenta que su primera prueba en PS3 abrió el conjunto, pero el render de la letra de calibración `H` no dejó tinta en la superficie. Por eso una integración correcta necesita un probe por etapas:
+1. cargar `SYSMODULE_FONT`, `SYSMODULE_FREETYPE` y `SYSMODULE_FONTFT` y abortar limpiamente si falla alguno;
+2. inicializar `font` y `FreeType`, crear renderer y abrir el set Unicode japonés;
+3. comprobar cobertura y métricas para `A`, `á`, `ñ`, `ポ`, `ッ`, `星` y `の`;
+4. probar las rutas de salida de glifo de libfont y verificar que la superficie realmente contenga píxeles;
+5. registrar memoria reservada, fallos, glifos ausentes y modo de rasterizado;
+6. cerrar renderer, fuente, biblioteca y módulos en orden inverso.
+
+El frontend debe mantener fallback visible si falta un glifo o la fuente del firmware no puede inicializarse. No se debe dejar que una llamada a libfont sin sus módulos cargados pueda bloquear la aplicación.
+
+**Decisión provisional:** probar primero el set japonés del firmware en una aplicación de diagnóstico independiente; solo después conectar la fuente al atlas del frontend. Noto Sans JP (SIL OFL 1.1) queda como alternativa empaquetada si el firmware no cubre los caracteres o no renderiza de forma fiable. Ningún cambio a la ruta FAST + GPU ni al framebuffer GBA forma parte de esta fase.

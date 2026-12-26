@@ -215,25 +215,38 @@ La primera versión del navegador **no cumple** el requisito de interfaz. Es una
 
 La fuente actual 5×7 se retira del frontend definitivo. No se debe ampliar esa fuente para simular una tipografía Full HD.
 
-Usar una fuente legible con pesos regular/semibold/bold, preparada como atlas de glifos para RSX (o una solución equivalente ya disponible y medida). Preferir un recurso con licencia redistribuible y cobertura Latin Extended. El rasterizado/preparación de glifos se hace fuera del bucle de emulación; no introducir un rasterizador pesado en cada frame.
+Usar una fuente legible con pesos regular/semibold/bold, preparada como atlas de glifos para RSX (o una solución equivalente ya disponible y medida). Preferir un recurso con licencia redistribuible. El rasterizado/preparación de glifos se hace fuera del bucle de emulación; no introducir un rasterizador pesado en cada frame.
 
-El catálogo conserva los nombres originales UTF-8 byte por byte. La capa de presentación decodifica puntos de código y obtiene el glifo correspondiente. Nunca elimina bytes acentuados ni los reemplaza silenciosamente por espacios. Si un glifo realmente no existe, se muestra un carácter de reemplazo visible y se registra el código faltante; no se borra la letra.
+**Unicode completo para los nombres del catálogo:** el requisito no se limita al español ni a Latin-1. Los juegos japoneses deben poder mostrarse con sus títulos en escritura japonesa original. La UI debe contemplar:
+- Español y Latin-1: á é í ó ú, Á É Í Ó Ú, ü Ü, ñ Ñ, ¿ ¡.
+- Hiragana y katakana, incluidos caracteres pequeños y marcas de sonido.
+- Kanji usados en títulos japoneses.
+- Puntuación japonesa y signos de ancho completo, por ejemplo 「 」 ・ ー ！ ？.
+- Latin Extended y otros caracteres Unicode que aparezcan en nombres internacionales.
 
-Cobertura mínima obligatoria:
-- Español: á é í ó ú Á É Í Ó Ú, ü Ü, ñ Ñ, ¿ ¡.
-- Latin-1: letras acentuadas y signos habituales.
-- Latin Extended-A como ampliación deseable para nombres internacionales.
-- Puntuación, símbolos y dígitos necesarios para títulos comerciales.
+**No confundir nombre de archivo con título comercial:** conservar siempre la ruta y el nombre de archivo originales, y mostrar ese nombre como fallback. Cuando exista una fuente fiable de metadatos para una ROM, se podrá mostrar además el título localizado/original correspondiente. La ficha debe distinguir el título mostrado del nombre de archivo.
 
-Pruebas visuales obligatorias con estas cadenas exactas:
+**Codificación de origen:** no asumir que todos los nombres japoneses llegan ya en UTF-8. El catálogo debe identificar/gestionar explícitamente las codificaciones que realmente entreguen los sistemas de archivos y dispositivos usados (por ejemplo, UTF-8 o una codificación japonesa heredada como Shift-JIS/CP932 cuando corresponda). La conversión es solo para presentación y búsqueda: jamás reescribe el nombre ni la ruta usada para abrir la ROM. Si la codificación no puede determinarse con seguridad, preservar los bytes y ofrecer un nombre alternativo legible mediante metadatos, en vez de destruir caracteres.
+
+**Fuente y atlas CJK:** una fuente limitada a Latin Extended no sirve para este requisito. Seleccionar una tipografía redistribuible con cobertura japonesa real (hiragana, katakana y kanji) y verificar su licencia y tamaño. No hace falta cargar de entrada todos los glifos CJK en VRAM: generar/preparar glifos fuera del frame loop y usar un atlas/cache por demanda con límites de memoria, reemplazo seguro y fallback visible para glifos ausentes. Los títulos y nombres deben medirse por avance de glifo, no por cantidad de bytes; no cortar secuencias UTF-8 ni pares de sustitutos si se usa UTF-16 internamente.
+
+La decodificación debe validar secuencias, continuaciones, longitud y puntos de código inválidos. Nunca eliminar bytes acentuados o japoneses silenciosamente. Si un glifo realmente no existe, mostrar un carácter de reemplazo visible y registrar el código faltante; no borrar la letra.
+
+### Cadenas de prueba obligatorias
+
+Las pruebas de tipografía deben incluir, como mínimo:
 - `Pokémon Esmeralda`
 - `Español — edición española`
 - `Árbol, corazón, pingüino y ñandú`
 - `¡Qué emoción! ¿Dónde está la canción?`
 - `Pokémon: Edición Rojo Fuego`
-- Un nombre de ROM largo con acentos, que debe truncarse visualmente con elipsis sin alterar el nombre almacenado ni su ruta.
+- `ポケットモンスター エメラルド`
+- `ポケモン`
+- `ファイナルファンタジータクティクスアドバンス`
+- `星のカービィ`
+- Un nombre de ROM largo con acentos y otro con caracteres japoneses, ambos truncados visualmente con elipsis sin alterar el nombre almacenado ni su ruta.
 
-La decodificación UTF-8 debe validar secuencias de 1–4 bytes, continuaciones, longitud y puntos de código inválidos. El recorte se hace por límites de glifo/punto de código, nunca cortando una secuencia UTF-8.
+La prueba debe verificar no solo que los glifos existan, sino también que el texto se componga correctamente: orden, espaciado, marcas combinantes, ancho proporcional y mezcla de japonés/latín/números.
 
 ### Primera pantalla real requerida
 
@@ -245,14 +258,15 @@ Antes de favoritos, estadísticas o funciones online, F1 debe entregar estas pan
 
 La lista simple de ROMs no satisface este hito.
 
-### Criterios de aceptación Full HD
+### Criterios de aceptación Full HD y Unicode
 
 - Captura real de PS3 a 1920×1080 mostrando texto nítido y correctamente espaciado.
-- Todas las cadenas de prueba se ven completas y con acentos correctos.
+- Todas las cadenas de prueba en español y japonés se ven con sus glifos correctos.
+- Una ROM japonesa puede conservar y mostrar su título original; no se translitera ni se romaniza por defecto.
 - No se pierde ninguna letra del nombre almacenado ni de la ruta.
 - Navegación con DualShock 3 en Inicio, Biblioteca, Ficha y Configuración.
 - Seleccionar un juego inicia el core y salir/volver al frontend no deja RSX ni audio en estado inválido.
 - Medir el coste de UI por separado; al jugar, las animaciones y tareas del frontend quedan suspendidas.
 - Repetir la prueba a 1280×720 para asegurar adaptación sin recortes.
 
-**Orden de trabajo actualizado:** primero canvas Full HD + tipografía Unicode + menú Inicio/Biblioteca; después fichas y persistencia. No invertir tiempo en funciones avanzadas mientras la tipografía y la navegación básica sigan sin resolverse.
+**Orden de trabajo actualizado:** primero canvas Full HD + motor de texto Unicode con cobertura japonesa + menú Inicio/Biblioteca; después fichas y persistencia. No invertir tiempo en funciones avanzadas mientras la tipografía y la navegación básica sigan sin resolverse.

@@ -333,3 +333,6 @@ No se debe integrar como si ya estuviera validada: un proyecto de referencia con
 El frontend debe mantener fallback visible si falta un glifo o la fuente del firmware no puede inicializarse. No se debe dejar que una llamada a libfont sin sus módulos cargados pueda bloquear la aplicación.
 
 **Decisión provisional:** probar primero el set japonés del firmware en una aplicación de diagnóstico independiente; solo después conectar la fuente al atlas del frontend. Noto Sans JP (SIL OFL 1.1) queda como alternativa empaquetada si el firmware no cubre los caracteres o no renderiza de forma fiable. Ningún cambio a la ruta FAST + GPU ni al framebuffer GBA forma parte de esta fase.
+
+
+**CI confirmado:** la ejecución de GitHub Actions `52010933453` terminó en `success` para el commit `1a4e45267d30cb9ca1b508daebf45696cc318c59`. Compiló con `-std=c99 -Wall -Wextra -Werror -pedantic` y ejecutó correctamente los casos de español, japonés, Unicode suplementario y secuencias inválidas. La ejecución anterior falló únicamente por la ruta relativa incorrecta del include; esa ruta fue corregida antes de la ejecución verde. Esta CI valida el decodificador en host, no el renderer ni la fuente de PS3.

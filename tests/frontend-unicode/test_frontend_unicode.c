@@ -48,7 +48,7 @@ int main(void) {
     assert(frontend_utf8_next(&p) == 0xFFFDu && p == truncated + 2);
 
     assert(frontend_unicode_is_japanese(0x30DD));
-    assert(frontend_unicode_is_japanese(0x4E00)); /* replaced below */
+    assert(frontend_unicode_is_japanese(0x4E00));
     puts("frontend Unicode decoder tests: PASS");
     return 0;
 }

@@ -367,3 +367,12 @@ El primer incremento implementado es deliberadamente independiente del navegador
 Crear un diagnóstico de catálogo que recorra las ROMs ya instaladas, lea solo la cabecera y calcule CRC32/tamaño por bloques, y escriba un informe en `/dev_hdd0/tmp/`. Ese informe permitirá construir un mapa de títulos japoneses para las ROMs reales del usuario sin cambiar nombres ni mover archivos. Después se incorporará una base de datos versionada de títulos con fuente y nivel de confianza.
 
 **Límite actual:** todavía no existe una base de datos de títulos japoneses integrada, el navegador no muestra aún títulos localizados y no se ha probado el lector de cabeceras en PS3 física. Los helpers están cubiertos por pruebas host cuando el workflow termine correctamente.
+
+
+### Fuentes de referencia para el catálogo
+
+La investigación encontró dos recursos complementarios:
+- [libretro-database — Nintendo - Game Boy Advance.dat](https://github.com/libretro/libretro-database/blob/master/metadat/genre/Nintendo%20-%20Game%20Boy%20Advance.dat): aporta nombres de catálogo, región y CRC32 para muchas ROMs GBA. Sirve como índice de identificación, pero sus nombres suelen estar romanizados; no garantiza el título japonés en kana/kanji.
+- [GameDB-GBA](https://github.com/niemasd/GameDB-GBA): documenta el game code GBA en `0xAC–0xAF` y ofrece una base de títulos asociada a esos códigos. También debe tratarse como una fuente de identidad, no como garantía de escritura japonesa.
+
+Por eso el catálogo final usará una capa adicional `jp_title` curada/verificada para la escritura japonesa original. No se convertirá automáticamente una romanización a kana/kanji: una transliteración inversa puede producir un título incorrecto. El CRC/tamaño identificará la revisión; la tabla japonesa decidirá qué texto mostrar y registrará su fuente. Si falta una entrada, se mantiene el nombre original del archivo.

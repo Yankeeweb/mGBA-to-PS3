@@ -196,3 +196,63 @@ Cada hito necesita:
 6. Prueba de apagado/reinicio para los datos persistentes del frontend.
 
 **Regresión bloqueante:** cualquier deformación de imagen, caída relevante de velocidad, pérdida de audio o corrupción de guardados detiene la promoción del build.
+
+
+## Requisito prioritario corregido: frontend Full HD y tipografía
+
+La primera versión del navegador **no cumple** el requisito de interfaz. Es una lista de ROMs dibujada en 240×160 con una fuente bitmap 5×7 muy pequeña y luego ampliada. No debe considerarse un menú terminado ni una implementación aceptable de la biblioteca.
+
+### Resolución de diseño
+
+- El frontend se diseña en coordenadas nativas **1920×1080** para salida Full HD.
+- El frontend usa una superficie/canvas propio de alta resolución y su propio compositor RSX.
+- La resolución lógica de la interfaz no se deriva de la resolución GBA.
+- La UI no se dibuja en `framebuffer[240×160]` ni se escala desde esa superficie.
+- Si la salida real de la consola está en 720p, se adapta el layout a 1280×720 manteniendo tamaños legibles; Full HD es el objetivo principal, no una suposición de que toda TV está configurada a 1080p.
+- La superficie del juego sigue siendo 240×160, relación 3:2, con escalado entero nearest-neighbor. El menú Full HD jamás cambia los píxeles del juego.
+
+### Tipografía y Unicode — requisito bloqueante
+
+La fuente actual 5×7 se retira del frontend definitivo. No se debe ampliar esa fuente para simular una tipografía Full HD.
+
+Usar una fuente legible con pesos regular/semibold/bold, preparada como atlas de glifos para RSX (o una solución equivalente ya disponible y medida). Preferir un recurso con licencia redistribuible y cobertura Latin Extended. El rasterizado/preparación de glifos se hace fuera del bucle de emulación; no introducir un rasterizador pesado en cada frame.
+
+El catálogo conserva los nombres originales UTF-8 byte por byte. La capa de presentación decodifica puntos de código y obtiene el glifo correspondiente. Nunca elimina bytes acentuados ni los reemplaza silenciosamente por espacios. Si un glifo realmente no existe, se muestra un carácter de reemplazo visible y se registra el código faltante; no se borra la letra.
+
+Cobertura mínima obligatoria:
+- Español: á é í ó ú Á É Í Ó Ú, ü Ü, ñ Ñ, ¿ ¡.
+- Latin-1: letras acentuadas y signos habituales.
+- Latin Extended-A como ampliación deseable para nombres internacionales.
+- Puntuación, símbolos y dígitos necesarios para títulos comerciales.
+
+Pruebas visuales obligatorias con estas cadenas exactas:
+- `Pokémon Esmeralda`
+- `Español — edición española`
+- `Árbol, corazón, pingüino y ñandú`
+- `¡Qué emoción! ¿Dónde está la canción?`
+- `Pokémon: Edición Rojo Fuego`
+- Un nombre de ROM largo con acentos, que debe truncarse visualmente con elipsis sin alterar el nombre almacenado ni su ruta.
+
+La decodificación UTF-8 debe validar secuencias de 1–4 bytes, continuaciones, longitud y puntos de código inválidos. El recorte se hace por límites de glifo/punto de código, nunca cortando una secuencia UTF-8.
+
+### Primera pantalla real requerida
+
+Antes de favoritos, estadísticas o funciones online, F1 debe entregar estas pantallas utilizables:
+1. **Inicio:** Continuar, Biblioteca, Favoritos, Recientes, Configuración e Información.
+2. **Biblioteca:** lista y cuadrícula con carátulas opcionales, nombre completo, búsqueda y ordenamiento.
+3. **Ficha del juego:** imagen opcional, título, fuente HDD/USB, datos detectados y acción Jugar.
+4. **Configuración:** vídeo, audio, controles y directorios.
+
+La lista simple de ROMs no satisface este hito.
+
+### Criterios de aceptación Full HD
+
+- Captura real de PS3 a 1920×1080 mostrando texto nítido y correctamente espaciado.
+- Todas las cadenas de prueba se ven completas y con acentos correctos.
+- No se pierde ninguna letra del nombre almacenado ni de la ruta.
+- Navegación con DualShock 3 en Inicio, Biblioteca, Ficha y Configuración.
+- Seleccionar un juego inicia el core y salir/volver al frontend no deja RSX ni audio en estado inválido.
+- Medir el coste de UI por separado; al jugar, las animaciones y tareas del frontend quedan suspendidas.
+- Repetir la prueba a 1280×720 para asegurar adaptación sin recortes.
+
+**Orden de trabajo actualizado:** primero canvas Full HD + tipografía Unicode + menú Inicio/Biblioteca; después fichas y persistencia. No invertir tiempo en funciones avanzadas mientras la tipografía y la navegación básica sigan sin resolverse.

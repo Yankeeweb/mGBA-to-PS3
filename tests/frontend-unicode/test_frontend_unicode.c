@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "../mgba-first-image/source/frontend_unicode.h"
 
 static void expect_sequence(const unsigned char *text,
@@ -9,6 +10,21 @@ static void expect_sequence(const unsigned char *text,
     unsigned i;
     for (i = 0; i < count; ++i) assert(frontend_utf8_next(&p) == expected[i]);
     assert(*p == 0);
+}
+
+/*
+ * Synthetic ROM-name fixtures. These are display/decoder tests only:
+ * no ROM contents are needed and no emulator is launched.
+ */
+static void expect_valid_name(const char *name) {
+    const unsigned char *p = (const unsigned char *)name;
+    unsigned japanese = 0;
+    while (*p) {
+        uint32_t cp = frontend_utf8_next(&p);
+        assert(cp != 0xFFFDu);
+        japanese += (unsigned)frontend_unicode_is_japanese(cp);
+    }
+    assert(japanese > 0);
 }
 
 int main(void) {
@@ -29,13 +45,28 @@ int main(void) {
     static const unsigned char invalid_surrogate[] = {0xED,0xA0,0x80,0};
     static const unsigned char invalid_too_high[] = {0xF4,0x90,0x80,0x80,0};
     static const unsigned char truncated[] = {0xE3,0x81,0};
+    static const char *const rom_names[] = {
+        "ポケットモンスター エメラルド.gba",
+        "ポケモン.gba",
+        "ファイナルファンタジータクティクスアドバンス.gba",
+        "星のカービィ.gba",
+        "日本語タイトル「テスト」！.gba"
+    };
     const unsigned char *p;
+    unsigned i;
 
     expect_sequence(spanish, spanish_cp,
                     (unsigned)(sizeof(spanish_cp)/sizeof(spanish_cp[0])));
     expect_sequence(japanese, japanese_cp,
                     (unsigned)(sizeof(japanese_cp)/sizeof(japanese_cp[0])));
     expect_sequence(supplementary, supplementary_cp, 1);
+
+    for (i = 0; i < sizeof(rom_names)/sizeof(rom_names[0]); ++i) {
+        char preserved[160];
+        (void)snprintf(preserved, sizeof preserved, "%s", rom_names[i]);
+        expect_valid_name(rom_names[i]);
+        assert(strcmp(preserved, rom_names[i]) == 0);
+    }
 
     p = invalid_overlong;
     assert(frontend_utf8_next(&p) == 0xFFFDu && p == invalid_overlong + 1);
@@ -58,6 +89,7 @@ int main(void) {
 
     assert(frontend_unicode_is_japanese(0x30DD));
     assert(frontend_unicode_is_japanese(0x4E00));
-    puts("frontend Unicode decoder tests: PASS");
+    assert(frontend_unicode_is_japanese(0x300C));
+    puts("frontend Unicode decoder + synthetic ROM-name tests: PASS");
     return 0;
 }

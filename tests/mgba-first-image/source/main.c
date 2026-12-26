@@ -23,6 +23,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include "frontend_unicode.h"
 
 #ifdef MGBA_ROM_BROWSER
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_rom_browser_v1.txt"
@@ -835,7 +836,7 @@ static int wait_flip(void) {
 
 typedef struct {
     char path[ROM_PATH_CAP];
-    char name[128];
+    char name[256];
     char source[8];
 } rom_entry;
 
@@ -868,24 +869,9 @@ static void menu_pixel(int x, int y, uint16_t color) {
         framebuffer[y * GBA_WIDTH + x] = (mColor)color;
 }
 
-/* Decode UTF-8 for display only; ROM paths retain their original bytes. */
+/* Compatibility wrapper: strict decoder lives in frontend_unicode.h. */
 static unsigned menu_utf8_next(const unsigned char **cursor) {
-    const unsigned char *p = *cursor;
-    unsigned cp;
-    if (!p[0]) return 0;
-    if (p[0] < 0x80) { *cursor = p + 1; return p[0]; }
-    if ((p[0] & 0xE0) == 0xC0 && (p[1] & 0xC0) == 0x80) {
-        cp = ((unsigned)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
-        *cursor = p + 2; return cp;
-    }
-    if ((p[0] & 0xF0) == 0xE0 && (p[1] & 0xC0) == 0x80 &&
-        (p[2] & 0xC0) == 0x80) {
-        cp = ((unsigned)(p[0] & 0x0F) << 12) |
-             ((unsigned)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
-        *cursor = p + 3; return cp;
-    }
-    *cursor = p + 1;
-    return '?';
+    return (unsigned)frontend_utf8_next(cursor);
 }
 
 static void menu_text(int x, int y, const char *text, uint16_t color) {

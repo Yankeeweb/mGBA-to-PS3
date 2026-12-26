@@ -1,16 +1,20 @@
-name: Frontend Unicode host tests
+name: Frontend Unicode and ROM identification host tests
 
 on:
   push:
     branches: [ feature/console-frontend-v1 ]
     paths:
       - "tests/mgba-first-image/source/frontend_unicode.h"
-      - "tests/frontend-unicode/**"\n      - "tests/frontend-rom-id/**"\n      - "tests/mgba-first-image/source/frontend_rom_id.h"
+      - "tests/mgba-first-image/source/frontend_rom_id.h"
+      - "tests/frontend-unicode/**"
+      - "tests/frontend-rom-id/**"
       - ".github/workflows/frontend-unicode.yml"
   pull_request:
     paths:
       - "tests/mgba-first-image/source/frontend_unicode.h"
+      - "tests/mgba-first-image/source/frontend_rom_id.h"
       - "tests/frontend-unicode/**"
+      - "tests/frontend-rom-id/**"
       - ".github/workflows/frontend-unicode.yml"
   workflow_dispatch:
 
@@ -18,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  unicode-decoder:
+  frontend-host-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,3 +34,11 @@ jobs:
             -o frontend-unicode-tests
       - name: Run Unicode tests
         run: ./frontend-unicode-tests
+      - name: Compile GBA ROM identification tests
+        run: |
+          set -euxo pipefail
+          cc -std=c99 -Wall -Wextra -Werror -pedantic \
+            tests/frontend-rom-id/test_frontend_rom_id.c \
+            -o frontend-rom-id-tests
+      - name: Run ROM identification tests
+        run: ./frontend-rom-id-tests

@@ -1,0 +1,32 @@
+name: Frontend Unicode host tests
+
+on:
+  push:
+    branches: [ feature/console-frontend-v1 ]
+    paths:
+      - "tests/mgba-first-image/source/frontend_unicode.h"
+      - "tests/frontend-unicode/**"
+      - ".github/workflows/frontend-unicode.yml"
+  pull_request:
+    paths:
+      - "tests/mgba-first-image/source/frontend_unicode.h"
+      - "tests/frontend-unicode/**"
+      - ".github/workflows/frontend-unicode.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unicode-decoder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile strict UTF-8 tests
+        run: |
+          set -euxo pipefail
+          cc -std=c99 -Wall -Wextra -Werror -pedantic \
+            tests/frontend-unicode/test_frontend_unicode.c \
+            -o frontend-unicode-tests
+      - name: Run Unicode tests
+        run: ./frontend-unicode-tests

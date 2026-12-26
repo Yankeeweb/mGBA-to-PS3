@@ -270,3 +270,16 @@ La lista simple de ROMs no satisface este hito.
 - Repetir la prueba a 1280×720 para asegurar adaptación sin recortes.
 
 **Orden de trabajo actualizado:** primero canvas Full HD + motor de texto Unicode con cobertura japonesa + menú Inicio/Biblioteca; después fichas y persistencia. No invertir tiempo en funciones avanzadas mientras la tipografía y la navegación básica sigan sin resolverse.
+
+
+## Registro de implementación — Unicode, primer incremento
+
+**Implementado en la rama de trabajo (todavía sin PKG ni prueba en PS3):**
+- Se añadió `source/frontend_unicode.h` con decodificación UTF-8 estricta de secuencias de 1 a 4 bytes.
+- El decodificador rechaza secuencias sobrelargas, continuaciones inválidas, sustitutos UTF-16 y valores fuera de U+10FFFF. Ante un byte inválido consume solo ese byte y devuelve U+FFFD para permitir recuperación.
+- Se añadieron rangos de detección de hiragana, katakana, extensiones katakana, CJK y formas de ancho completo.
+- El navegador actual usa el nuevo decodificador en lugar de su decodificador parcial anterior.
+- El buffer de nombre de ROM del catálogo de prueba se amplió de 128 a 256 bytes para alojar nombres de archivo de hasta 255 bytes más terminador, evitando el truncado prematuro en ese campo.
+- Se añadió una prueba host independiente para español, un título japonés, secuencias inválidas y detección de caracteres japoneses. Compilada con `cc -std=c99 -Wall -Wextra -Werror`; resultado observado: `frontend Unicode decoder tests: PASS`.
+
+**Limitación importante de este incremento:** el renderer actual sigue siendo el menú de prueba 240×160 con fuente 5×7. Los puntos de código japoneses ya se decodifican correctamente, pero todavía se dibujan como sustitutos ASCII porque no existe un atlas CJK conectado al renderer. Por tanto, esto no significa que los nombres japoneses ya se vean correctamente en la PS3. El siguiente paso es incorporar una fuente CJK redistribuible, preparar glifos/atlas y separarlos del framebuffer GBA en la interfaz Full HD. Tampoco se ha ejecutado aún la compilación PSL1GHT ni generado un PKG con estos cambios.

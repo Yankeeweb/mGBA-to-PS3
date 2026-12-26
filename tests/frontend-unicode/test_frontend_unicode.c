@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
-#include "../../mgba-first-image/source/frontend_unicode.h"
+#include "../mgba-first-image/source/frontend_unicode.h"
 
 static void expect_sequence(const unsigned char *text,
                             const uint32_t *expected, unsigned count) {

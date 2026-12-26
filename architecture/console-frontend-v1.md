@@ -283,3 +283,36 @@ La lista simple de ROMs no satisface este hito.
 - Se añadió una prueba host independiente para español, un título japonés, secuencias inválidas y detección de caracteres japoneses. Compilada con `cc -std=c99 -Wall -Wextra -Werror`; resultado observado: `frontend Unicode decoder tests: PASS`.
 
 **Limitación importante de este incremento:** el renderer actual sigue siendo el menú de prueba 240×160 con fuente 5×7. Los puntos de código japoneses ya se decodifican correctamente, pero todavía se dibujan como sustitutos ASCII porque no existe un atlas CJK conectado al renderer. Por tanto, esto no significa que los nombres japoneses ya se vean correctamente en la PS3. El siguiente paso es incorporar una fuente CJK redistribuible, preparar glifos/atlas y separarlos del framebuffer GBA en la interfaz Full HD. Tampoco se ha ejecutado aún la compilación PSL1GHT ni generado un PKG con estos cambios.
+
+
+## Segundo incremento: pruebas automáticas y selección del backend de fuentes
+
+### Verificación ejecutada
+
+El test host `tests/frontend-unicode/test_frontend_unicode.c` se compiló y ejecutó localmente con:
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -pedantic \
+  tests/frontend-unicode/test_frontend_unicode.c -o frontend-unicode-tests
+./frontend-unicode-tests
+```
+
+Salida observada: `frontend Unicode decoder tests: PASS`.
+
+Se añadió `.github/workflows/frontend-unicode.yml` para repetir esta prueba en GitHub Actions en pushes/PR de esta rama y bajo ejecución manual. La ejecución local no equivale a una ejecución CI; todavía no hay un resultado de Actions confirmado para este commit.
+
+### Backend de fuentes investigado
+
+La revisión de PSL1GHT encontró una vía específica para PS3: los headers públicos `font/font.h` y `font/fontset.h` exponen el sistema de fuentes de PS3, incluido `FONT_MAP_UNICODE` y el conjunto japonés `FONT_TYPE_NEWRODIN_GOTHIC_JP_SET`. El SDK también define los módulos `SYSMODULE_FONT`, `SYSMODULE_FONTFT` y `SYSMODULE_FREETYPE`.
+
+Esto ofrece una alternativa potencialmente más ligera que empaquetar un archivo Noto CJK completo: probar la fuente japonesa del firmware mediante la API de fuentes de PS3 y renderizar glifos a un atlas propio. No se debe asumir que el set está disponible o que cubre los mismos caracteres en todas las instalaciones/HEN hasta probarlo en la consola real. La API exacta de inicialización, apertura del set y ciclo de vida debe confirmarse con un pequeño probe PSL1GHT antes de integrarla al frontend.
+
+Como respaldo independiente del firmware, Noto Sans JP está publicado bajo SIL Open Font License 1.1 y cubre japonés, Latin y Latin Extended. Su tamaño y estrategia de empaquetado/cache deben medirse antes de decidir incluirlo. No se ha incorporado ningún archivo de fuente todavía.
+
+### Decisión pendiente
+
+No elegir todavía entre:
+1. fuente japonesa del firmware PS3 vía `libfont`, con fallback si el set no está disponible; o
+2. fuente CJK incluida en el paquete, rasterizada fuera del frame loop y con atlas/cache bajo demanda.
+
+La decisión se toma después de un probe que confirme cobertura de los títulos de prueba (`ポケットモンスター エメラルド`, `ファイナルファンタジータクティクスアドバンス`, `星のカービィ`) y coste de memoria. El renderer de menú actual sigue siendo 240×160 y no ha sido reemplazado.

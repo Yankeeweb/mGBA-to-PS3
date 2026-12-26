@@ -146,8 +146,6 @@ int main(void) {
     for (port = 0; port < 8; ++port) {
         (void)snprintf(directory, sizeof(directory),
                        "/dev_usb%03u/ROMS", port);
-        (void)snprintf(directory + 0, sizeof(directory),
-                       "/dev_usb%03u/ROMS", port);
         {
             char device[8];
             (void)snprintf(device, sizeof(device), "USB%03u", port);

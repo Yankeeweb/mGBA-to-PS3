@@ -60,7 +60,8 @@ static inline uint32_t frontend_utf8_next(const unsigned char **cursor) {
 }
 
 static inline int frontend_unicode_is_japanese(uint32_t cp) {
-    return (cp >= 0x3040u && cp <= 0x309Fu) || /* Hiragana */
+    return (cp >= 0x3000u && cp <= 0x303Fu) || /* CJK punctuation */
+           (cp >= 0x3040u && cp <= 0x309Fu) || /* Hiragana */
            (cp >= 0x30A0u && cp <= 0x30FFu) || /* Katakana */
            (cp >= 0x31F0u && cp <= 0x31FFu) || /* Katakana extensions */
            (cp >= 0x3400u && cp <= 0x4DBFu) || /* CJK Extension A */

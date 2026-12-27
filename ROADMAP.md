@@ -12,33 +12,40 @@
 - [x] Construir mGBA como biblioteca estática PPU.
 - [x] Cargar una ROM GBA y ejecutar el core en consola real.
 
-## Fase 2 — Emulación visible e interacción (parcialmente completada)
+## Fase 2 — Emulación visible e interacción
 - [x] Cargar ROM desde almacenamiento PS3.
 - [x] Ejecutar fotogramas del core y obtener framebuffer 240×160.
 - [x] Presentar imagen visible mediante RSX/GPU con escalado.
 - [x] Integrar entrada DualShock 3.
 - [x] Integrar salida de audio PS3 y obtener sonido audible.
-- [x] Probar la mecánica de guardado de suspensión propia de FFTA: guardar durante batalla, volver al menú principal y cargar desde el juego.
+- [x] Probar guardado de suspensión nativo de FFTA dentro del propio juego.
 - [ ] Confirmar velocidad GBA completa y sostenida en juego real.
 - [ ] Ajustar sincronización de audio sin afectar velocidad ni introducir cortes.
 - [ ] Validar salida Start + Select en sesión prolongada.
 
-## Fase 3 — Persistencia y compatibilidad
-- [x] Guardado resuelto según confirmación del usuario; conservar evidencia histórica por separado.
-- [x] Registrar `SAVE_RENAME_FAILED` como resultado histórico de V1, no como bloqueo actual del guardado.
-- [x] Guardado resuelto según confirmación del usuario; las pruebas técnicas anteriores son históricas.
+## Fase 3 — Frontend y compatibilidad de ROMs
+- [x] Selector V1 escanea ROMs y carga Pokémon Esmeralda.
+- [ ] Auditar el recorrido completo del texto: bytes del nombre de archivo, conversión de codificación, almacenamiento, fuente, glifos y medición.
+- [ ] Leer y contrastar con el código la auditoría PDF de fuentes/texto.
+- [ ] Corregir preservación de acentos, eñe y caracteres de nombres de ROM.
+- [ ] Añadir/verificar cobertura de glifos japoneses.
+- [ ] Reducir/ajustar tamaño de fuente y evitar recortes de nombres largos.
+- [ ] Mantener selección desde HDD (`/dev_hdd0/ROMS`) y USB.
+- [ ] Probar un conjunto de nombres Unicode y documentar el resultado en PS3 real.
 
-- [ ] Probar más ROMs y documentar compatibilidad por juego.
-- [ ] Verificar RTC con títulos que lo utilicen.
-
-## Fase 4 — Optimización y funciones avanzadas
-- [ ] Perfilar el core y localizar el cuello de botella de velocidad.
+## Fase 4 — Rendimiento y funciones avanzadas
+- [ ] Perfilar el core y localizar el cuello de botella de velocidad real.
 - [ ] Evaluar JIT PPC mediante pruebas diferenciales.
 - [ ] Evaluar renderer SPU y composición RSX solo con perfiles comparables.
 - [ ] Investigar Link cable y Wireless Adapter por separado.
-- [ ] Evaluar bezels y RetroAchievements tras estabilizar velocidad y guardados.
-- [ ] Investigar conectividad GTS/servicios compatibles como línea separada.
+- [ ] Evaluar bezel fijo y RetroAchievements tras estabilizar velocidad y frontend.
+- [ ] Investigar RTC y conectividad GTS/servicios compatibles como líneas separadas.
+
+## Guardados
+- [x] Guardado nativo de FFTA probado dentro del juego; el usuario confirma que está resuelto.
+- [x] Registrar pruebas técnicas antiguas de persistencia como evidencia histórica, no como bloqueos actuales.
+- No implementar save states ni cheats.
 
 ## Criterio de salida
 
-Una fase no se considera terminada por compilar solamente. Debe incluir commit/versión, configuración, pasos reproducibles y resultado observado en PS3 física cuando corresponda. Las mecánicas de guardado del propio juego y las pruebas técnicas del frontend se registran por separado.
+Una fase no se considera terminada por compilar solamente. Debe incluir commit/versión, configuración, pasos reproducibles y resultado observado en PS3 física cuando corresponda. Los FPS de presentación no sustituyen una medición de velocidad real del core.

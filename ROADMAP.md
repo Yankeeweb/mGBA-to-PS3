@@ -24,8 +24,8 @@
 - [ ] Validar salida Start + Select en sesión prolongada.
 
 ## Fase 3 — Persistencia y compatibilidad
-- [ ] Comprobar que el guardado de suspensión de FFTA sobrevive al cierre completo y reapertura de mGBA.
-- [ ] Corregir `SAVE_RENAME_FAILED` en la prueba técnica de persistencia V1.
+- [x] Guardado resuelto según confirmación del usuario; conservar evidencia histórica por separado.
+- [x] Registrar `SAVE_RENAME_FAILED` como resultado histórico de V1, no como bloqueo actual del guardado.
 - [ ] Validar el guardado interno del cartucho mediante pruebas funcionales separadas.
 - [ ] Confirmar que el guardado no se corrompe ante salida normal y reinicio.
 - [ ] Probar más ROMs y documentar compatibilidad por juego.

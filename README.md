@@ -23,7 +23,7 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 ## Guardados
 
 - **Mecánica de guardado de suspensión del propio FFTA:** probada y confirmada en PS3. El juego permitió guardar durante una batalla, regresar al menú principal y recuperar la batalla cargando ese guardado desde sus propios menús.
-- **Persistencia tras cerrar y relanzar el emulador:** todavía no hay una prueba documentada que confirme que ese guardado siga disponible después de terminar el proceso y volver a abrir mGBA.
+- **Estado actual:** el usuario confirma que el guardado está resuelto. No repetir el diagnóstico V1 como bloqueo actual; conservar su log como histórico.
 - **Prueba técnica V1 de persistencia:** el registro `mgba_ps3_save_persistence_test.txt` termina con `STAGE=SAVE_RENAME_FAILED`. Es una prueba separada del flujo funcional de guardado de FFTA; no debe usarse para negar el resultado observado dentro del juego ni para afirmar persistencia tras relanzar.
 
 ## Prioridades actuales

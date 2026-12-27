@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 2026-12-24  
+**Actualizado:** 2026-12-27  
 **Estado:** mGBA ejecuta FFTA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. La mecánica de guardado de suspensión propia de FFTA fue probada con éxito dentro del juego. El usuario confirma que el guardado está resuelto; las pruebas V1 fallidas son históricas.
 
 ## Resumen de funciones confirmadas
@@ -30,7 +30,7 @@ El log `mgba_ps3_save_persistence_test.txt` informa:
 - al salir: `STAGE=SAVE_RENAME_FAILED`
 - luego `STAGE=CORE_DEINIT_OK` y `STAGE=RSX_FINISH_OK`
 
-Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, el marcador `SAVE_RENAME_FAILED` indica que esa prueba técnica no completó su renombrado final. No debe confundirse con la prueba funcional de guardado dentro de FFTA. Tampoco demuestra que el guardado de FFTA se pierda: ese punto requiere una prueba de cierre y reapertura.
+Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, el marcador `SAVE_RENAME_FAILED` indica que esa prueba técnica no completó su renombrado final. No debe confundirse con la prueba funcional de guardado dentro de FFTA. No demuestra un fallo actual del guardado de FFTA. El usuario confirma que el guardado está resuelto.
 
 ## Rendimiento y audio
 
@@ -45,10 +45,10 @@ Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, 
 
 1. Priorizar la optimización de velocidad real, separando core, sincronización de vídeo y audio.
 2. Mantener pruebas independientes con builds y logs separados.
-5. Después de estabilidad: RTC, bezels, RetroAchievements y conectividad/link.
+3. Después de estabilidad: RTC, bezels, RetroAchievements y conectividad/link.
 
 ## Criterios de aceptación
 
 - Guardado de FFTA: guardar con la función propia del juego durante la batalla, volver al menú principal y cargarlo; comprobar recuperación.
-- Persistencia entre sesiones: cerrar completamente mGBA, volver a abrirlo y comprobar que FFTA aún permite recuperar ese guardado.
+- Guardado: resuelto según confirmación del usuario; registrar detalles adicionales si están disponibles, sin reabrirlo como bloqueo.
 - La prueba técnica de renombrado de archivos se registra por separado y no sustituye las pruebas funcionales del juego.

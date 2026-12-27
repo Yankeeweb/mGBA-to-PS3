@@ -1,54 +1,60 @@
 # Estado del proyecto
 
 **Actualizado:** 2026-12-27  
-**Estado:** mGBA ejecuta FFTA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. La mecánica de guardado de suspensión propia de FFTA fue probada con éxito dentro del juego. El usuario confirma que el guardado está resuelto; las pruebas V1 fallidas son históricas.
+**Estado:** mGBA ejecuta juegos GBA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. FAST + GPU es la base de trabajo actual. Pokémon Esmeralda carga desde el selector de ROMs. La mecánica de guardado nativa de FFTA fue probada dentro del juego y el usuario confirma que está resuelta.
 
-## Resumen de funciones confirmadas
+## Funciones confirmadas
 
-- Vídeo: imagen visible en la TV mediante RSX/GPU con escalado.
-- Juego: FFTA carga y llega a la pantalla de título/selección y a una batalla en las pruebas del usuario.
-- Controles: entrada DualShock 3 integrada.
-- Audio: tono diagnóstico audible y audio integrado de mGBA escuchado en PS3.
-- **Guardado de suspensión propio de FFTA: confirmado por el usuario.** Flujo probado: guardar durante una batalla, volver al menú principal del juego y cargar ese guardado desde el propio juego; la batalla se recuperó correctamente.
-- Rendimiento: las mediciones de presentación se acercan a 59.9 FPS, pero el usuario percibe la emulación lenta. El objetivo de 100% de velocidad no está cumplido.
+- Vídeo: imagen visible en TV mediante RSX/GPU con escalado.
+- Core: ROM GBA cargada y ejecutada en PS3 real.
+- Controles: DualShock 3 integrado.
+- Audio: tono diagnóstico y audio integrado de mGBA audibles en PS3.
+- Selector ROM: el log V1 registra 15 ROMs y carga Pokémon Esmeralda desde HDD.
+- Guardado FFTA: guardar durante una batalla, volver al menú principal del juego y cargar desde el propio juego; recuperación confirmada por el usuario.
 
-## Guardado de FFTA y prueba técnica de archivos
+## Rendimiento
 
-### A. Mecánica de guardado de suspensión del juego — probada
+- FAST + GPU es la base funcional que debe preservarse.
+- Los logs muestran presentación cercana a 59.9 FPS; no es una medición suficiente de velocidad GBA real.
+- El usuario sigue percibiendo lentitud. El objetivo de velocidad plena sostenida no está demostrado.
+- No sustituir la ruta GPU funcional por variantes CPU/GPU antiguas que presentaron regresiones visuales.
 
-No es un save state de mGBA. Es la función que ofrece el propio Final Fantasy Tactics Advance. El usuario confirmó en la PS3 que pudo guardar durante una batalla, regresar al menú principal y cargar ese guardado desde el menú del juego, recuperando correctamente la partida/batalla.
+## Frontend y texto
 
-El usuario confirma posteriormente que el guardado está resuelto. No tratarlo como bloqueo actual. El detalle del procedimiento posterior no consta en esta documentación.
+### Lo que funciona
+- El selector V1 escanea ROMs y carga Pokémon Esmeralda.
+- El log registra como ROM seleccionada: `/dev_hdd0/ROMS/Pokémon - Edición Esmeralda (Spain).gba`.
+- La ruta HDD documentada es `/dev_hdd0/ROMS`. USB debe seguir siendo una fuente admitida.
 
-### B. Prueba técnica V1 de persistencia — resultado histórico independiente
+### Defectos comunicados
+- Los acentos y algunos caracteres de los nombres de ROM no se conservan.
+- Los nombres pueden perder caracteres.
+- La fuente es demasiado grande y los títulos largos quedan recortados.
+- Se desea cobertura de español y japonés.
 
-La prueba separada `MGBA-PS3-SAVE-PERSISTENCE-V1` intenta manejar el archivo de guardado del cartucho a través de `core->loadSave` y `core->savedataClone`.
+### Auditoría pendiente de incorporación
+- El PDF **Auditoría de fuentes del frontend — mGBA-to-PS3** está almacenado en la raíz del repositorio.
+- Aún no se ha podido extraer y verificar su contenido en esta revisión; por eso no se atribuye una causa raíz ni se presentan sus recomendaciones como conclusiones confirmadas.
+- Próximo paso: leer el PDF completo, identificar cada archivo/función que menciona, contrastar con el código fuente y registrar hallazgos reproducibles antes de modificar la implementación.
 
-El log `mgba_ps3_save_persistence_test.txt` informa:
-- `SAVE_FILE_SIZE_BEFORE_LOAD=65536`
-- `STAGE=SAVE_FILE_ATTACHED`
-- al salir: `STAGE=SAVE_RENAME_FAILED`
-- luego `STAGE=CORE_DEINIT_OK` y `STAGE=RSX_FINISH_OK`
+## Guardados
 
-Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, el marcador `SAVE_RENAME_FAILED` indica que esa prueba técnica no completó su renombrado final. No debe confundirse con la prueba funcional de guardado dentro de FFTA. No demuestra un fallo actual del guardado de FFTA. El usuario confirma que el guardado está resuelto.
+- El guardado nativo de FFTA está resuelto según confirmación del usuario.
+- No implementar save states ni cheats; solo los mecanismos nativos de cada juego.
+- `SAVE_RENAME_FAILED` corresponde a una prueba técnica antigua e independiente. Mantenerlo como histórico, no como bloqueo actual.
 
-## Rendimiento y audio
+## Próximas tareas
 
-- FAST + GPU y VIDEO-B GPU registraron ventanas de aproximadamente 59.9 FPS de presentación.
-- El FPS de presentación no equivale necesariamente a velocidad de ejecución del juego.
-- Mantener la ruta RSX/GPU que mostró imagen en TV.
-- Mantener FAST + GPU como base de comparación; el recuento corregido del log FAST + GPU es 79.092 bloques, no 23.999.
-- El juego integrado tiene sonido, pero el usuario informa que la experiencia global sigue lenta.
-- Próxima instrumentación: tiempo del core y frames reales de juego, ocupación de cola de audio (mínimo/máximo/promedio), muestras producidas/consumidas/descartadas y underruns.
+1. Medir velocidad real del core y separar core, sincronización de vídeo y audio.
+2. Revisar el PDF de auditoría de fuentes/texto y contrastar cada hallazgo con el código.
+3. Corregir codificación, conversión de nombres, cobertura de glifos y dimensionamiento/recorte del texto según evidencia.
+4. Probar nombres con áéíóúüñÑ, símbolos y japonés; comprobar también archivos desde USB.
+5. Mantener pruebas reales en PS3 y registrar build, pasos y resultado.
 
-## Próximos pasos
+## Criterios de aceptación de texto
 
-1. Priorizar la optimización de velocidad real, separando core, sincronización de vídeo y audio.
-2. Mantener pruebas independientes con builds y logs separados.
-3. Después de estabilidad: RTC, bezels, RetroAchievements y conectividad/link.
-
-## Criterios de aceptación
-
-- Guardado de FFTA: guardar con la función propia del juego durante la batalla, volver al menú principal y cargarlo; comprobar recuperación.
-- Guardado: resuelto según confirmación del usuario; registrar detalles adicionales si están disponibles, sin reabrirlo como bloqueo.
-- La prueba técnica de renombrado de archivos se registra por separado y no sustituye las pruebas funcionales del juego.
+- Los nombres de ROM conservan exactamente los caracteres del nombre del archivo.
+- Se visualizan correctamente á, é, í, ó, ú, ü, ñ y Ñ.
+- Se comprueba la cobertura japonesa con una muestra explícita.
+- El tamaño de fuente permite mostrar títulos largos sin recorte indebido; si no caben, aplicar una estrategia de layout deliberada, no truncar bytes UTF-8.
+- La navegación HDD/USB no se rompe.

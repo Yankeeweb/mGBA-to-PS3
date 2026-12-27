@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 **Actualizado:** 2026-12-24  
-**Estado:** mGBA ejecuta FFTA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. La mecánica de guardado de suspensión propia de FFTA fue probada con éxito dentro del juego. La persistencia de ese guardado después de cerrar y relanzar el emulador aún no está documentada.
+**Estado:** mGBA ejecuta FFTA en PS3 real con vídeo RSX/GPU visible, controles y audio audible. La mecánica de guardado de suspensión propia de FFTA fue probada con éxito dentro del juego. El usuario confirma que el guardado está resuelto; las pruebas V1 fallidas son históricas.
 
 ## Resumen de funciones confirmadas
 
@@ -18,9 +18,9 @@
 
 No es un save state de mGBA. Es la función que ofrece el propio Final Fantasy Tactics Advance. El usuario confirmó en la PS3 que pudo guardar durante una batalla, regresar al menú principal y cargar ese guardado desde el menú del juego, recuperando correctamente la partida/batalla.
 
-La prueba confirma que esa mecánica funciona en la sesión observada. Queda pendiente comprobar si el guardado sigue disponible después de cerrar completamente mGBA y volver a abrirlo.
+El usuario confirma posteriormente que el guardado está resuelto. No tratarlo como bloqueo actual. El detalle del procedimiento posterior no consta en esta documentación.
 
-### B. Prueba técnica V1 de persistencia — resultado fallido independiente
+### B. Prueba técnica V1 de persistencia — resultado histórico independiente
 
 La prueba separada `MGBA-PS3-SAVE-PERSISTENCE-V1` intenta manejar el archivo de guardado del cartucho a través de `core->loadSave` y `core->savedataClone`.
 
@@ -44,9 +44,7 @@ Aunque en GitHub existen `mgba_test.sav` y `mgba_test.sav.tmp` de 65.536 bytes, 
 ## Próximos pasos
 
 1. Priorizar la optimización de velocidad real, separando core, sincronización de vídeo y audio.
-2. Probar la persistencia del guardado de suspensión de FFTA cerrando y relanzando mGBA.
-3. Investigar por separado la causa de `SAVE_RENAME_FAILED` en la prueba técnica V1.
-4. Mantener pruebas independientes con builds y logs separados.
+2. Mantener pruebas independientes con builds y logs separados.
 5. Después de estabilidad: RTC, bezels, RetroAchievements y conectividad/link.
 
 ## Criterios de aceptación

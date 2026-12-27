@@ -26,8 +26,8 @@
 ## Fase 3 — Persistencia y compatibilidad
 - [x] Guardado resuelto según confirmación del usuario; conservar evidencia histórica por separado.
 - [x] Registrar `SAVE_RENAME_FAILED` como resultado histórico de V1, no como bloqueo actual del guardado.
-- [ ] Validar el guardado interno del cartucho mediante pruebas funcionales separadas.
-- [ ] Confirmar que el guardado no se corrompe ante salida normal y reinicio.
+- [x] Guardado resuelto según confirmación del usuario; las pruebas técnicas anteriores son históricas.
+
 - [ ] Probar más ROMs y documentar compatibilidad por juego.
 - [ ] Verificar RTC con títulos que lo utilicen.
 

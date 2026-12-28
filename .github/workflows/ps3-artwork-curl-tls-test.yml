@@ -49,7 +49,17 @@ jobs:
           cd ps3libraries/scripts
           bash 015-polarssl-1.3.9.sh
           sed -i 's|http://curl.haxx.se/download/|https://curl.se/download/|' 016-libcurl-7.64.1.sh
-          bash 016-libcurl-7.64.1.sh || {\n            echo "=== libcurl configure/build diagnostics ==="\n            find . -path "*/build-ppu/config.log" -print -exec tail -n 160 {} \\;\n            echo "=== compiler availability ==="\n            command -v ppu-gcc || true\n            ppu-gcc --version || true\n            echo "=== SDK paths ==="\n            printf "PS3DEV=%s\\nPSL1GHT=%s\\n" "$PS3DEV" "$PSL1GHT"\n            ls -la "$PSL1GHT/ppu/lib" || true\n            exit 1\n          }
+          bash 016-libcurl-7.64.1.sh || {
+            echo "=== libcurl configure/build diagnostics ==="
+            find . -path "*/build-ppu/config.log" -print -exec tail -n 160 {} \;
+            echo "=== compiler availability ==="
+            command -v ppu-gcc || true
+            ppu-gcc --version || true
+            echo "=== SDK paths ==="
+            printf "PS3DEV=%s\\nPSL1GHT=%s\\n" "$PS3DEV" "$PSL1GHT"
+            ls -la "$PSL1GHT/ppu/lib" || true
+            exit 1
+          }
       - name: Generate pinned Mozilla CA bundle header
         run: |
           set -euo pipefail

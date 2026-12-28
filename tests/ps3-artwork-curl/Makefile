@@ -12,7 +12,7 @@ CONTENTID := UP0001-$(APPID)_00-0000000000000000
 CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE) -U__STRICT_ANSI__ -DPATH_MAX=4096
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--gc-sections
-LIBS := -lcurl -lpolarssl -lnet -lsysutil -lsysmodule -lrt -llv2 -lm
+LIBS := -lcurl -lz -lpolarssl -lnet -lsysutil -lsysmodule -lrt -llv2 -lm
 LIBDIRS :=
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/$(TARGET)

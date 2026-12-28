@@ -62,7 +62,7 @@ jobs:
             command -v ppu-gcc || true
             ppu-gcc --version || true
             echo "=== SDK paths ==="
-            printf "PS3DEV=%s\\nPSL1GHT=%s\\n" "$PS3DEV" "$PSL1GHT"
+            printf "PS3DEV=%s\nPSL1GHT=%s\n" "$PS3DEV" "$PSL1GHT"
             ls -la "$PSL1GHT/ppu/lib" || true
             exit 1
           }
@@ -73,12 +73,12 @@ jobs:
           python3 - <<'PY'
           data=open("cacert.pem","rb").read()
           with open("tests/ps3-artwork-curl/source/ca_bundle.h","w") as f:
-              f.write("#ifndef MGBA_CA_BUNDLE_H\\n#define MGBA_CA_BUNDLE_H\\n#include <stddef.h>\\n")
+              f.write("#ifndef MGBA_CA_BUNDLE_H\n#define MGBA_CA_BUNDLE_H\n#include <stddef.h>\n")
               f.write("static const unsigned char ca_bundle[] = {")
               for i,b in enumerate(data):
-                  if i%16==0: f.write("\\n")
+                  if i%16==0: f.write("\n")
                   f.write("0x%02x,"%b)
-              f.write("\\n};\\nstatic const size_t ca_bundle_len = sizeof(ca_bundle);\\n#endif\\n")
+              f.write("\n};\nstatic const size_t ca_bundle_len = sizeof(ca_bundle);\n#endif\n")
           print("CA_BUNDLE_BYTES=%d"%len(data))
           PY
       - name: Build standalone CURL TLS/cache test

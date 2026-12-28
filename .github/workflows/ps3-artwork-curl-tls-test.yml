@@ -1,0 +1,96 @@
+name: PS3 Artwork CURL TLS Cache Test V2
+on:
+  workflow_dispatch:
+  push:
+    branches: [ test/ps3-artwork-curl-tls-v2 ]
+    paths:
+      - ".github/workflows/ps3-artwork-curl-tls-test.yml"
+      - "tests/ps3-artwork-curl/source/**"
+      - "tests/ps3-artwork-curl/Makefile"
+  pull_request:
+    paths:
+      - ".github/workflows/ps3-artwork-curl-tls-test.yml"
+      - "tests/ps3-artwork-curl/source/**"
+      - "tests/ps3-artwork-curl/Makefile"
+permissions:
+  contents: read
+jobs:
+  build-artwork-curl-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev cmake
+      - name: Download pinned PS3DEV SDK
+        run: |
+          set -euo pipefail
+          url="https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz"
+          expected="3bba4b949e1c01f6bda368faab309045af54799ee971e955f81dc5d0a3faa929"
+          curl -fL --retry 3 "$url" -o ps3dev-sdk.tar.gz
+          echo "$expected  ps3dev-sdk.tar.gz" | sha256sum --check -
+          tar -xzf ps3dev-sdk.tar.gz
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+      - name: Install pinned PSL1GHT
+        run: |
+          git clone https://github.com/ps3dev/PSL1GHT.git psl1ght-src
+          git -C psl1ght-src checkout 89e42a743c40e42d0aa236f50445901b38e8d52d
+          cd psl1ght-src
+          make install-ctrl
+          make
+          make install
+      - name: Build pinned PolarSSL and libcurl for PS3
+        run: |
+          set -euxo pipefail
+          git clone https://github.com/bucanero/ps3libraries.git ps3libraries
+          git -C ps3libraries checkout 74095b14f6327420787ca2f7fe95b0c58c835cc4
+          cd ps3libraries/scripts
+          bash 015-polarssl-1.3.9.sh
+          sed -i 's|http://curl.haxx.se/download/|https://curl.se/download/|' 016-libcurl-7.64.1.sh
+          bash 016-libcurl-7.64.1.sh
+      - name: Generate pinned Mozilla CA bundle header
+        run: |
+          set -euo pipefail
+          curl -fL "https://raw.githubusercontent.com/certifi/python-certifi/bf6a4859116b0cba96673893e394298bbe529b1f/certifi/cacert.pem" -o cacert.pem
+          python3 - <<'PY'
+          data=open("cacert.pem","rb").read()
+          with open("tests/ps3-artwork-curl/source/ca_bundle.h","w") as f:
+              f.write("#ifndef MGBA_CA_BUNDLE_H\\n#define MGBA_CA_BUNDLE_H\\n#include <stddef.h>\\n")
+              f.write("static const unsigned char ca_bundle[] = {")
+              for i,b in enumerate(data):
+                  if i%16==0: f.write("\\n")
+                  f.write("0x%02x,"%b)
+              f.write("\\n};\\nstatic const size_t ca_bundle_len = sizeof(ca_bundle);\\n#endif\\n")
+          print("CA_BUNDLE_BYTES=%d"%len(data))
+          PY
+      - name: Build standalone CURL TLS/cache test
+        run: |
+          set -euxo pipefail
+          target=mgba_ps3_artwork_curl_test_v2
+          make -C tests/ps3-artwork-curl clean TARGET="$target"
+          make -C tests/ps3-artwork-curl all TARGET="$target" 2>&1 | tee artwork-curl-build.log
+          make -C tests/ps3-artwork-curl pkg TARGET="$target" APPID=MGBA00019 "TITLE=mGBA PS3 Artwork CURL TLS Cache Test V2" 2>&1 | tee artwork-curl-pkg.log
+          cp "tests/ps3-artwork-curl/$target.elf" .
+          cp "tests/ps3-artwork-curl/$target.self" .
+          cp "tests/ps3-artwork-curl/$target.pkg" .
+          cp "tests/ps3-artwork-curl/$target.gnpdrm.pkg" .
+          file "$target.elf"
+          readelf -h "$target.elf" | tee artwork-curl-elf-header.txt
+          grep -q "ELF64" artwork-curl-elf-header.txt
+          grep -q "PowerPC64" artwork-curl-elf-header.txt
+          test -s "$target.pkg"
+      - name: Upload test package and build logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgba-ps3-artwork-curl-tls-cache-test-v2
+          if-no-files-found: error
+          path: |
+            mgba_ps3_artwork_curl_test_v2.elf
+            mgba_ps3_artwork_curl_test_v2.self
+            mgba_ps3_artwork_curl_test_v2.pkg
+            mgba_ps3_artwork_curl_test_v2.gnpdrm.pkg
+            artwork-curl-elf-header.txt
+            artwork-curl-build.log
+            artwork-curl-pkg.log

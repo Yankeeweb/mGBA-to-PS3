@@ -4,11 +4,11 @@ on:
   push:
     branches: [ experiment/pokemon-ram-reader-v1 ]
     paths:
-      - ".github/workflows/mgba-rom-browser-v1.yml"
+      - ".github/workflows/pokemon-ram-reader-v1.yml"
       - "tests/mgba-first-image/**"
   pull_request:
     paths:
-      - ".github/workflows/mgba-rom-browser-v1.yml"
+      - ".github/workflows/pokemon-ram-reader-v1.yml"
       - "tests/mgba-first-image/**"
 permissions:
   contents: read

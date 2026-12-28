@@ -23,6 +23,9 @@
 #include <ctype.h>
 #include <errno.h>
 #include <sys/stat.h>
+#ifdef MGBA_POKEMON_RAM_READER
+#include "pokemon_ram_reader.h"
+#endif
 
 #ifdef MGBA_ROM_BROWSER
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_rom_browser_v1.txt"
@@ -689,6 +692,9 @@ static int init_core(void) {
     core->setVideoBuffer(core, framebuffer, GBA_WIDTH);
     core->reset(core);
     record("STAGE=CORE_RESET_OK\n");
+#ifdef MGBA_POKEMON_RAM_READER
+    pokemon_ram_reader_init(core, record);
+#endif
     {
         char code[16] = "GAME_CODE=????\n";
         for (w = 0; w < 4; ++w)
@@ -1296,7 +1302,12 @@ int main(void) {
         ++perf_window_frames;
         current ^= 1u;
         ++frame;
-        if ((frame % 600u) == 0) log_number("FRAMES_EXECUTED", frame);
+        if ((frame % 600u) == 0) {
+            log_number("FRAMES_EXECUTED", frame);
+#ifdef MGBA_POKEMON_RAM_READER
+            pokemon_ram_reader_sample(frame);
+#endif
+        }
         if (perf_window_frames >= PERF_WINDOW_FRAMES) perf_log_window();
     }
     if (perf_window_frames) perf_log_window();

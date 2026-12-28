@@ -61,7 +61,22 @@ Solo después de validar la identidad exacta y el layout de SaveBlock, resolver 
 - [x] Fuente base identificada; contiene frontend, audio FAST y ruta RSX GPU.
 - [x] Workflow de referencia identificado y build exitoso consultado.
 - [x] Firmas de la API de bloques de memoria verificadas en el commit fijado de mGBA.
-- [ ] Implementar módulo lector independiente.
-- [ ] Compilar PKG de diagnóstico.
+- [x] Implementar módulo lector independiente: `pokemon_ram_reader.c/.h`.
+- [ ] Compilar PKG de diagnóstico (workflow creado; ejecución todavía no confirmada).
 - [ ] Probar en PS3 y revisar log.
 - [ ] Validar mapa de Esmeralda con SaveBlock real.
+
+
+## Implementación V1 en la rama
+
+- `pokemon_ram_reader_init()` lee Game Code y revisión con `busRead8`.
+- Solo habilita el diagnóstico si el Game Code pertenece a la familia `BPE*` (Pokémon Esmeralda). Esto no equivale a validar una ROM exacta: el hash y el perfil regional/revisión siguen pendientes.
+- Enumera los descriptores con `listMemoryBlocks` y localiza EWRAM/IWRAM por el inicio de región descrito por mGBA.
+- Llama `getMemoryBlock` con el ID del descriptor y comprueba tamaño, inicio, fin y permisos de lectura.
+- Copia únicamente 16 bytes de cada bloque para producir una muestra hexadecimal y FNV-1a. No conserva los punteros ni escribe en memoria.
+- Vuelve a muestrear en el hilo de emulación cada 600 frames.
+- Si la ROM no es de la familia Emerald o falta una API/bloque, el módulo se desactiva sin interferir con la emulación.
+
+## Pendiente de verificación
+
+La implementación ya está en la rama, pero todavía no se ha confirmado una ejecución del workflow ni una compilación PPU. La enumeración y las lecturas en consola permanecen sin probar. El módulo no interpreta todavía SaveBlock1/2 ni publica datos de partida.

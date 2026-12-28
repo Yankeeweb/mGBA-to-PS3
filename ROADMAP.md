@@ -5,6 +5,7 @@
 - [x] Identificar mGBA upstream, PSL1GHT y proyectos de referencia.
 - [x] Registrar diferencias entre artefactos CI y ejecución en consola.
 - [x] Auditar dependencias, licencias y scripts de compilación.
+- [x] Auditar fuente, decodificación y layout del navegador ROM (informe 2026-12-27).
 
 ## Fase 1 — Base PPU reproducible
 - [x] Compilar ELF PPU, SELF y PKG mediante CI.
@@ -18,20 +19,49 @@
 - [x] Presentar imagen visible mediante RSX/GPU con escalado.
 - [x] Integrar entrada DualShock 3.
 - [x] Integrar salida de audio PS3 y obtener sonido audible.
-- [x] Probar guardado de suspensión nativo de FFTA dentro del propio juego.
+- [x] Probar guardado nativo de FFTA dentro del propio juego.
 - [ ] Confirmar velocidad GBA completa y sostenida en juego real.
 - [ ] Ajustar sincronización de audio sin afectar velocidad ni introducir cortes.
 - [ ] Validar salida Start + Select en sesión prolongada.
 
-## Fase 3 — Frontend y compatibilidad de ROMs
+## Fase 3 — Frontend ROM y tipografía
+
+### Estado del navegador actual
 - [x] Selector V1 escanea ROMs y carga Pokémon Esmeralda.
-- [ ] Auditar el recorrido completo del texto: bytes del nombre de archivo, conversión de codificación, almacenamiento, fuente, glifos y medición.
-- [ ] Leer y contrastar con el código la auditoría PDF de fuentes/texto.
-- [ ] Corregir preservación de acentos, eñe y caracteres de nombres de ROM.
-- [ ] Añadir/verificar cobertura de glifos japoneses.
-- [ ] Reducir/ajustar tamaño de fuente y evitar recortes de nombres largos.
-- [ ] Mantener selección desde HDD (`/dev_hdd0/ROMS`) y USB.
-- [ ] Probar un conjunto de nombres Unicode y documentar el resultado en PS3 real.
+- [x] Identificar ubicación real del código: `feature/console-frontend-v1`, `tests/mgba-first-image/source/main.c`.
+- [x] Identificar decodificador: `frontend_unicode.h`.
+- [x] Identificar limitación de fuente 5×7 reducida a 3×5 y framebuffer 240×160.
+- [x] Documentar hallazgos en `research/frontend-font-text-audit-2026-12-27.md`.
+
+### Pruebas de origen/codificación
+- [ ] Registrar en hexadecimal cada `d_name` desde HDD y USB.
+- [ ] Subir el mismo archivo con FileZilla en modo automático y en «Forzar UTF-8» y comparar bytes.
+- [ ] Probar decodificación UTF-8 válida, bytes Windows-1252 E9/F3, secuencias truncadas y nombres japoneses.
+- [ ] Mantener intactos los bytes de ruta/nombre almacenados; fallback Windows-1252 solo para presentación.
+
+### Fuente
+- [ ] Prueba aislada en PS3 de TTF japonés del firmware abierto con `stb_truetype`.
+- [ ] Confirmar rasterización visible de A, á, ñ, ¿, ポ, ッ, 星 y の.
+- [ ] Si falla, probar libfont; como alternativa, evaluar atlas bitmap japonés propio.
+- [ ] Incluir fuente pequeña de respaldo Latin-1 en el PKG y mostrar marcador visible para glifos ausentes.
+- [ ] Verificar licencia y redistribución de cualquier fuente empaquetada.
+
+### Nuevo renderer de menú
+- [ ] Crear módulo separado (por ejemplo `frontend_menu.c`) y compilarlo solo con `MGBA_ROM_BROWSER`.
+- [ ] Dibujar sobre buffers nativos de pantalla / superficie de UI propia, nunca en framebuffer GBA 240×160.
+- [ ] Redibujar solo al cambiar selección o estado.
+- [ ] Adaptar layout a 1080p y 720p; referencia tipográfica propuesta: ~32 px a 1080p y ~24 px a 720p.
+- [ ] Medir avance/ancho por glifo.
+- [ ] Mostrar nombre completo seleccionado en dos o más líneas; aplicar elipsis a los demás según ancho real.
+- [ ] Corregir superposición del pie.
+- [ ] Limpiar ambos buffers a negro antes de iniciar el juego.
+- [ ] Mantener HDD `/dev_hdd0/ROMS` y USB `/dev_usb000`–`/dev_usb007`.
+- [ ] Validar hasta 96 entradas y documentar el límite.
+
+### Pruebas en PS3 física
+- [ ] Fotos a 1080p y 720p con `ポケットモンスター エメラルド`, `ファイナルファンタジータクティクスアドバンス`, `星のカービィ` y nombre largo con acentos.
+- [ ] Cargar ROMs con acentos y japonés y comprobar que la partida nativa sigue siendo accesible.
+- [ ] Confirmar bordes negros, sonido, controles, Start+Select y mismos tiempos FAST + GPU.
 
 ## Fase 4 — Rendimiento y funciones avanzadas
 - [ ] Perfilar el core y localizar el cuello de botella de velocidad real.
@@ -43,7 +73,6 @@
 
 ## Guardados
 - [x] Guardado nativo de FFTA probado dentro del juego; el usuario confirma que está resuelto.
-- [x] Registrar pruebas técnicas antiguas de persistencia como evidencia histórica, no como bloqueos actuales.
 - No implementar save states ni cheats.
 
 ## Criterio de salida

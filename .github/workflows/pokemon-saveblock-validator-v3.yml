@@ -1,8 +1,8 @@
-name: mGBA PS3 Pokémon Party Moves V5
+name: mGBA PS3 Pokémon Battle Scan V6
 on:
   workflow_dispatch:
   push:
-    branches: [ experiment/pokemon-party-moves-v5-20261229 ]
+    branches: [ experiment/pokemon-battle-scan-v6-20261229 ]
     paths:
       - ".github/workflows/pokemon-saveblock-validator-v3.yml"
       - "tests/mgba-first-image/**"
@@ -65,34 +65,34 @@ jobs:
         run: |
           set -euxo pipefail
           cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
-          cmake --build mgba-build --parallel 2 2>&1 | tee mgba-party-moves-v5-core-build-${GITHUB_RUN_ID}.log
+          cmake --build mgba-build --parallel 2 2>&1 | tee mgba-pokemon-battle-scan-v6-core-build-${GITHUB_RUN_ID}.log
           test -s mgba-build/libmgba.a
-      - name: Build FAST + RSX GPU party moves validator package
+      - name: Build FAST + RSX GPU battle scan validator package
         run: |
           set -euxo pipefail
-          target="mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}"
-          flags="-DMGBA_AUDIO_FAST -DMGBA_RSX_SCALE -DMGBA_ROM_BROWSER -DMGBA_POKEMON_RAM_READER -DMGBA_POKEMON_PARTY_MOVES_V5"
+          target="mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}"
+          flags="-DMGBA_AUDIO_FAST -DMGBA_RSX_SCALE -DMGBA_ROM_BROWSER -DMGBA_POKEMON_RAM_READER -DMGBA_POKEMON_BATTLE_SCAN_V6"
           make -C tests/mgba-first-image clean TARGET="$target"
           make -C tests/mgba-first-image all TARGET="$target" EXTRA_CFLAGS="$flags"
-          make -C tests/mgba-first-image pkg TARGET="$target" APPID=MGBA00024 "TITLE=mGBA PS3 Pokémon Party Moves V5" EXTRA_CFLAGS="$flags" 2>&1 | tee mgba-party-moves-v5-package-build-${GITHUB_RUN_ID}.log
-          cp "tests/mgba-first-image/$target.elf" "mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}.elf"
-          cp "tests/mgba-first-image/$target.self" "mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}.self"
-          cp "tests/mgba-first-image/$target.pkg" "mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}.pkg"
-          cp "tests/mgba-first-image/$target.gnpdrm.pkg" "mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}.gnpdrm.pkg"
-          file "mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}.elf"
-          readelf -h "mgba_ps3_pokemon_party_moves_v5_${GITHUB_RUN_ID}.elf" | tee mgba-party-moves-v5-elf-header-${GITHUB_RUN_ID}.txt
-          grep -q "ELF64" mgba-party-moves-v5-elf-header-${GITHUB_RUN_ID}.txt
-          grep -q "PowerPC64" mgba-party-moves-v5-elf-header-${GITHUB_RUN_ID}.txt
-      - name: Upload uniquely named party moves validator artifacts
+          make -C tests/mgba-first-image pkg TARGET="$target" APPID=MGBA00025 "TITLE=mGBA PS3 Pokémon Battle Scan V6" EXTRA_CFLAGS="$flags" 2>&1 | tee mgba-pokemon-battle-scan-v6-package-build-${GITHUB_RUN_ID}.log
+          cp "tests/mgba-first-image/$target.elf" "mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}.elf"
+          cp "tests/mgba-first-image/$target.self" "mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}.self"
+          cp "tests/mgba-first-image/$target.pkg" "mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}.pkg"
+          cp "tests/mgba-first-image/$target.gnpdrm.pkg" "mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}.gnpdrm.pkg"
+          file "mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}.elf"
+          readelf -h "mgba_ps3_pokemon_battle_scan_v6_${GITHUB_RUN_ID}.elf" | tee mgba-pokemon-battle-scan-v6-elf-header-${GITHUB_RUN_ID}.txt
+          grep -q "ELF64" mgba-pokemon-battle-scan-v6-elf-header-${GITHUB_RUN_ID}.txt
+          grep -q "PowerPC64" mgba-pokemon-battle-scan-v6-elf-header-${GITHUB_RUN_ID}.txt
+      - name: Upload uniquely named battle scan validator artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mgba-ps3-pokemon-party-moves-v5-${{ github.run_id }}
           if-no-files-found: error
           path: |
-            mgba_ps3_pokemon_party_moves_v5_*.elf
-            mgba_ps3_pokemon_party_moves_v5_*.self
-            mgba_ps3_pokemon_party_moves_v5_*.pkg
-            mgba_ps3_pokemon_party_moves_v5_*.gnpdrm.pkg
-            mgba-party-moves-v5-elf-header-${GITHUB_RUN_ID}.txt
-            mgba-party-moves-v5-core-build-${GITHUB_RUN_ID}.log
-            mgba-party-moves-v5-package-build-${GITHUB_RUN_ID}.log
+            mgba_ps3_pokemon_battle_scan_v6_*.elf
+            mgba_ps3_pokemon_battle_scan_v6_*.self
+            mgba_ps3_pokemon_battle_scan_v6_*.pkg
+            mgba_ps3_pokemon_battle_scan_v6_*.gnpdrm.pkg
+            mgba-pokemon-battle-scan-v6-elf-header-${GITHUB_RUN_ID}.txt
+            mgba-pokemon-battle-scan-v6-core-build-${GITHUB_RUN_ID}.log
+            mgba-pokemon-battle-scan-v6-package-build-${GITHUB_RUN_ID}.log

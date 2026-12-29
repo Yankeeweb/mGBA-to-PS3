@@ -576,7 +576,7 @@ static void inspect_saveblock_pointers(uint32_t frame) {
 }
 
 
-#ifdef MGBA_POKEMON_BATTLE_SCAN_V6
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V6) || defined(MGBA_POKEMON_BATTLE_SCAN_V7)
 /* Pokémon Emerald's BattlePokemon layout, verified against pret/pokeemerald
  * include/pokemon.h. Scan only for a live battler-0 record whose PID, OTID,
  * and species match a checksum-valid party record. This avoids fixed EWRAM
@@ -608,6 +608,14 @@ static int battle_mon_plausible(const uint8_t *mon) {
     }
     return 1;
 }
+
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+static uint32_t s_battle_encounter_sequence;
+static uint32_t s_last_opponent_pid;
+static uint32_t s_last_opponent_otid;
+static uint16_t s_last_opponent_species;
+static int s_have_last_opponent;
+#endif
 
 static int party_identity_matches_battle_mon(const uint8_t *record,
                                              const uint8_t *battle_mon) {
@@ -659,6 +667,7 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
     uint32_t offset;
     const uint8_t *found_player = NULL;
     const uint8_t *found_opponent = NULL;
+    unsigned matched_party_slot = party_count;
     char line[160];
 
     (void)snprintf(line, sizeof(line), "BATTLE_SAMPLE_FRAME=%u\n",
@@ -684,6 +693,7 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
                                     slot * PARTY_RECORD_SIZE;
             if (party_identity_matches_battle_mon(record, player)) {
                 player_match = 1;
+                matched_party_slot = slot;
                 break;
             }
         }
@@ -736,6 +746,43 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
         (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 4u),
         (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 6u)); emit(line);
     emit("BATTLE_OPPONENT_STRUCTURE_CHECK=PLAUSIBLE\n");
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+    {
+        uint32_t opponent_pid = read_le32(found_opponent + BATTLE_MON_PERSONALITY);
+        uint32_t opponent_otid = read_le32(found_opponent + BATTLE_MON_OTID);
+        uint16_t opponent_species = read_le16(found_opponent + BATTLE_MON_SPECIES);
+        uint16_t opponent_hp = read_le16(found_opponent + BATTLE_MON_HP);
+        int is_new = !s_have_last_opponent ||
+            opponent_pid != s_last_opponent_pid ||
+            opponent_otid != s_last_opponent_otid ||
+            opponent_species != s_last_opponent_species;
+        (void)snprintf(line, sizeof(line),
+            "BATTLE_PLAYER_PARTY_SLOT=%u\n"
+            "BATTLE_OPPONENT_PID=0x%08X\n"
+            "BATTLE_OPPONENT_OTID=0x%08X\n",
+            matched_party_slot + 1u, (unsigned)opponent_pid,
+            (unsigned)opponent_otid);
+        emit(line);
+        if (opponent_hp > 0u) {
+            if (is_new) {
+                ++s_battle_encounter_sequence;
+                s_last_opponent_pid = opponent_pid;
+                s_last_opponent_otid = opponent_otid;
+                s_last_opponent_species = opponent_species;
+                s_have_last_opponent = 1;
+                emit("BATTLE_ENCOUNTER_EVENT=NEW_OPPONENT_IDENTITY\n");
+            } else {
+                emit("BATTLE_ENCOUNTER_EVENT=SAME_OPPONENT_CONTINUES\n");
+            }
+        } else {
+            emit("BATTLE_ENCOUNTER_EVENT=FAINTED_OR_STALE_DATA\n");
+        }
+        (void)snprintf(line, sizeof(line),
+            "BATTLE_ENCOUNTER_SEQUENCE=%u\n",
+            (unsigned)s_battle_encounter_sequence);
+        emit(line);
+    }
+#endif
     emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_AND_OPPONENT_MATCH\n");
 }
 #endif
@@ -745,7 +792,7 @@ void pokemon_ram_reader_sample(uint32_t frame) {
         !s_ewram.found || !s_iwram.found) return;
     emit_u32("RAM_SAMPLE_FRAME", frame);
     inspect_saveblock_pointers(frame);
-#ifdef MGBA_POKEMON_BATTLE_SCAN_V6
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V6) || defined(MGBA_POKEMON_BATTLE_SCAN_V7)
     {
         size_t ewram_size = 0;
         const uint8_t *ewram = (const uint8_t *)s_core->getMemoryBlock(

@@ -66,6 +66,17 @@ The pointer-slot addresses are sourced from an Emerald USA/Europe memory map and
 - Workflow and artifact names include the V3 identity and GitHub run ID.
 - Each PS3 launch creates `mgba_ps3_pokemon_saveblock_validator_v3_20261230_<sysGetSystemTime>.txt`; no previous test log is overwritten.
 
+
+## Research references
+
+- `pret/pokeemerald/src/load_save.c`: IWRAM global pointer declarations and the common random displacement in `SetSaveBlocksPointers`.
+- `pret/pokeemerald/include/global.h`: `struct Pokedex`, `struct SaveBlock2`, `struct SaveBlock1`, `struct WarpData`, and their field offsets.
+- CodeGenerator's Emerald USA/Europe memory map: documents the three IWRAM slots at `0x03005D8C`, `0x03005D90`, and `0x03005D94`.
+- continual-harness `pokemon_env/memory_reader.py`: independently uses the same SaveBlock1/SaveBlock2 pointer slots and offsets for Emerald.
+- PokeDaisy development notes: explicitly list BPES/BPED/BPEF/BPEI revision 0 as European Emerald builds sharing English Emerald's RAM layout, and describe the byte-verified retail address mapping process.
+
+The cross-project BPES statement is strong support for using the retail Emerald RAM layout on this exact Spanish release. The PS3 V3 runtime result remains the final validation for this emulator build and ROM image.
+
 ## Acceptance criteria
 
 1. GitHub Actions build succeeds.

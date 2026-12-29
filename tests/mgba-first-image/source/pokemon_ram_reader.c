@@ -576,7 +576,7 @@ static void inspect_saveblock_pointers(uint32_t frame) {
 }
 
 
-#if defined(MGBA_POKEMON_BATTLE_SCAN_V6) || defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V6) || defined(MGBA_POKEMON_BATTLE_SCAN_V7) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
 /* Pokémon Emerald's BattlePokemon layout, verified against pret/pokeemerald
  * include/pokemon.h. Scan only for a live battler-0 record whose PID, OTID,
  * and species match a checksum-valid party record. This avoids fixed EWRAM
@@ -609,7 +609,7 @@ static int battle_mon_plausible(const uint8_t *mon) {
     return 1;
 }
 
-#if defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V7) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
 static uint32_t s_battle_encounter_sequence;
 static uint32_t s_last_opponent_pid;
 static uint32_t s_last_opponent_otid;
@@ -656,6 +656,26 @@ static int party_identity_matches_battle_mon(const uint8_t *record,
     if (!growth) return 0;
     species = read_le16(growth);
     return species != 0 && species == read_le16(battle_mon + BATTLE_MON_SPECIES);
+}
+
+static void emit_battle_record_hex(const char *name, const uint8_t *mon) {
+    char line[240];
+    size_t used = 0;
+    unsigned i;
+    int written = snprintf(line, sizeof(line), "%s=", name);
+    if (written < 0) return;
+    used = (size_t)written;
+    for (i = 0; i < BATTLE_MON_SIZE && used + 2u < sizeof(line); ++i) {
+        written = snprintf(line + used, sizeof(line) - used, "%02X",
+                           (unsigned)mon[i]);
+        if (written != 2) return;
+        used += 2u;
+    }
+    if (used + 1u < sizeof(line)) {
+        line[used++] = '\n';
+        line[used] = '\0';
+        emit(line);
+    }
 }
 
 static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
@@ -745,8 +765,13 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
         (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 2u),
         (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 4u),
         (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 6u)); emit(line);
+    emit("BATTLE_PLAYER_STRUCTURE_CHECK=PLAUSIBLE\n");
     emit("BATTLE_OPPONENT_STRUCTURE_CHECK=PLAUSIBLE\n");
-#if defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+    emit("BATTLE_PAIR_STATUS=PLAUSIBLE_ADJACENT_RECORD_ONLY\n");
+    emit("BATTLE_GLOBALS_VALIDATION=NOT_AVAILABLE_IN_THIS_BUILD\n");
+    emit_battle_record_hex("BATTLE_PLAYER_RAW_88_BYTES", found_player);
+    emit_battle_record_hex("BATTLE_OPPONENT_RAW_88_BYTES", found_opponent);
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V7) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
     {
         uint32_t opponent_pid = read_le32(found_opponent + BATTLE_MON_PERSONALITY);
         uint32_t opponent_otid = read_le32(found_opponent + BATTLE_MON_OTID);
@@ -792,7 +817,7 @@ void pokemon_ram_reader_sample(uint32_t frame) {
         !s_ewram.found || !s_iwram.found) return;
     emit_u32("RAM_SAMPLE_FRAME", frame);
     inspect_saveblock_pointers(frame);
-#if defined(MGBA_POKEMON_BATTLE_SCAN_V6) || defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+#if defined(MGBA_POKEMON_BATTLE_SCAN_V6) || defined(MGBA_POKEMON_BATTLE_SCAN_V7) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
     {
         size_t ewram_size = 0;
         const uint8_t *ewram = (const uint8_t *)s_core->getMemoryBlock(

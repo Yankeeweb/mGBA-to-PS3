@@ -575,9 +575,194 @@ static void inspect_saveblock_pointers(uint32_t frame) {
          : "SAVE_POINTER_READ_STATUS=ONE_OR_MORE_INVALID\n");
 }
 
+
+#ifdef MGBA_POKEMON_BATTLE_SCAN_V6
+/* Pokémon Emerald's BattlePokemon layout, verified against pret/pokeemerald
+ * include/pokemon.h. Scan only for a live battler-0 record whose PID, OTID,
+ * and species match a checksum-valid party record. This avoids fixed EWRAM
+ * addresses and does not write to emulated memory. */
+#define BATTLE_MON_SIZE 0x58u
+#define BATTLE_MON_SPECIES 0x00u
+#define BATTLE_MON_MOVES 0x0Cu
+#define BATTLE_MON_HP 0x28u
+#define BATTLE_MON_LEVEL 0x2Au
+#define BATTLE_MON_MAX_HP 0x2Cu
+#define BATTLE_MON_TYPES 0x21u
+#define BATTLE_MON_PERSONALITY 0x48u
+#define BATTLE_MON_OTID 0x54u
+#define BATTLE_MOVE_LIMIT 354u
+
+static int battle_mon_plausible(const uint8_t *mon) {
+    unsigned species = read_le16(mon + BATTLE_MON_SPECIES);
+    unsigned hp = read_le16(mon + BATTLE_MON_HP);
+    unsigned max_hp = read_le16(mon + BATTLE_MON_MAX_HP);
+    unsigned level = mon[BATTLE_MON_LEVEL];
+    unsigned i;
+    if (species == 0 || species > POKEDEX_SPECIES_LIMIT ||
+        level == 0 || level > 100 || max_hp == 0 || max_hp > 999 ||
+        hp > max_hp || mon[BATTLE_MON_TYPES] > 17 ||
+        mon[BATTLE_MON_TYPES + 1u] > 17) return 0;
+    for (i = 0; i < 4u; ++i) {
+        if (read_le16(mon + BATTLE_MON_MOVES + i * 2u) > BATTLE_MOVE_LIMIT)
+            return 0;
+    }
+    return 1;
+}
+
+static int party_identity_matches_battle_mon(const uint8_t *record,
+                                             const uint8_t *battle_mon) {
+    static const char orders[24][5] = {
+        "GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA",
+        "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+        "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG",
+        "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"
+    };
+    uint32_t personality = read_le32(record);
+    uint32_t ot_id = read_le32(record + 4u);
+    uint32_t key = personality ^ ot_id;
+    uint8_t decrypted[48];
+    const uint8_t *growth = NULL;
+    uint32_t checksum = 0;
+    unsigned i;
+    uint16_t species;
+
+    if (personality != read_le32(battle_mon + BATTLE_MON_PERSONALITY) ||
+        ot_id != read_le32(battle_mon + BATTLE_MON_OTID) ||
+        record[0x54] != battle_mon[BATTLE_MON_LEVEL]) return 0;
+
+    for (i = 0; i < 48u; i += 4u) {
+        uint32_t word = read_le32(record + PARTY_BOX_DATA_OFFSET + i) ^ key;
+        decrypted[i] = (uint8_t)word;
+        decrypted[i + 1u] = (uint8_t)(word >> 8);
+        decrypted[i + 2u] = (uint8_t)(word >> 16);
+        decrypted[i + 3u] = (uint8_t)(word >> 24);
+    }
+    for (i = 0; i < 48u; i += 2u) checksum += read_le16(decrypted + i);
+    checksum &= 0xFFFFu;
+    if (checksum != read_le16(record + 0x1Cu)) return 0;
+
+    for (i = 0; i < 4u; ++i) {
+        const char order = orders[personality % 24u][i];
+        if (order == 'G') growth = decrypted + i * PARTY_SUBSTRUCTURE_SIZE;
+    }
+    if (!growth) return 0;
+    species = read_le16(growth);
+    return species != 0 && species == read_le16(battle_mon + BATTLE_MON_SPECIES);
+}
+
+static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
+                                uint32_t save1_address) {
+    const uint8_t *save = ewram + (save1_address - GBA_EWRAM_START);
+    unsigned party_count = save[PARTY_COUNT_OFFSET];
+    uint32_t candidate_offset = 0;
+    unsigned candidates = 0;
+    uint32_t offset;
+    const uint8_t *found_player = NULL;
+    const uint8_t *found_opponent = NULL;
+    char line[160];
+
+    (void)snprintf(line, sizeof(line), "BATTLE_SAMPLE_FRAME=%u\n",
+                   (unsigned)frame); emit(line);
+    if (party_count == 0 || party_count > 6u) {
+        emit("BATTLE_SCAN_STATUS=INVALID_PARTY_COUNT\n");
+        return;
+    }
+
+    /* A single wild battle uses battler 0 for the player and battler 1
+     * immediately after it. Match battler 0 against any party member so
+     * party order changes do not invalidate the identification. */
+    for (offset = 0; offset + (2u * BATTLE_MON_SIZE) <= 0x40000u;
+         offset += 4u) {
+        const uint8_t *player = ewram + offset;
+        const uint8_t *opponent = player + BATTLE_MON_SIZE;
+        unsigned slot;
+        int player_match = 0;
+
+        if (!battle_mon_plausible(player)) continue;
+        for (slot = 0; slot < party_count; ++slot) {
+            const uint8_t *record = save + PARTY_DATA_OFFSET +
+                                    slot * PARTY_RECORD_SIZE;
+            if (party_identity_matches_battle_mon(record, player)) {
+                player_match = 1;
+                break;
+            }
+        }
+        if (!player_match || !battle_mon_plausible(opponent)) continue;
+
+        ++candidates;
+        if (candidates == 1u) {
+            candidate_offset = offset;
+            found_player = player;
+            found_opponent = opponent;
+        }
+        if (candidates > 8u) break;
+    }
+
+    (void)snprintf(line, sizeof(line), "BATTLE_PLAYER_MATCH_CANDIDATES=%u\n",
+                   candidates); emit(line);
+    if (candidates == 0u) {
+        emit("BATTLE_SCAN_STATUS=NO_ACTIVE_PLAYER_BATTLER_MATCH\n");
+        return;
+    }
+    if (candidates != 1u) {
+        emit("BATTLE_SCAN_STATUS=AMBIGUOUS_PLAYER_BATTLER_MATCH\n");
+        return;
+    }
+
+    (void)snprintf(line, sizeof(line), "BATTLE_GBA_EWRAM_OFFSET=0x%05X\n",
+                   (unsigned)candidate_offset); emit(line);
+    (void)snprintf(line, sizeof(line),
+        "BATTLE_PLAYER_SPECIES=%u\nBATTLE_PLAYER_LEVEL=%u\n"
+        "BATTLE_PLAYER_PID=0x%08X\nBATTLE_PLAYER_OTID=0x%08X\n",
+        (unsigned)read_le16(found_player + BATTLE_MON_SPECIES),
+        (unsigned)found_player[BATTLE_MON_LEVEL],
+        (unsigned)read_le32(found_player + BATTLE_MON_PERSONALITY),
+        (unsigned)read_le32(found_player + BATTLE_MON_OTID)); emit(line);
+    (void)snprintf(line, sizeof(line),
+        "BATTLE_OPPONENT_SPECIES=%u\nBATTLE_OPPONENT_LEVEL=%u\n"
+        "BATTLE_OPPONENT_HP=%u\nBATTLE_OPPONENT_MAX_HP=%u\n"
+        "BATTLE_OPPONENT_TYPE_1=%u\nBATTLE_OPPONENT_TYPE_2=%u\n",
+        (unsigned)read_le16(found_opponent + BATTLE_MON_SPECIES),
+        (unsigned)found_opponent[BATTLE_MON_LEVEL],
+        (unsigned)read_le16(found_opponent + BATTLE_MON_HP),
+        (unsigned)read_le16(found_opponent + BATTLE_MON_MAX_HP),
+        (unsigned)found_opponent[BATTLE_MON_TYPES],
+        (unsigned)found_opponent[BATTLE_MON_TYPES + 1u]); emit(line);
+    (void)snprintf(line, sizeof(line),
+        "BATTLE_OPPONENT_MOVE_1=%u\nBATTLE_OPPONENT_MOVE_2=%u\n"
+        "BATTLE_OPPONENT_MOVE_3=%u\nBATTLE_OPPONENT_MOVE_4=%u\n",
+        (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES),
+        (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 2u),
+        (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 4u),
+        (unsigned)read_le16(found_opponent + BATTLE_MON_MOVES + 6u)); emit(line);
+    emit("BATTLE_OPPONENT_STRUCTURE_CHECK=PLAUSIBLE\n");
+    emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_AND_OPPONENT_MATCH\n");
+}
+#endif
+
 void pokemon_ram_reader_sample(uint32_t frame) {
     if (!s_is_emerald_family || !s_target_profile_validated ||
         !s_ewram.found || !s_iwram.found) return;
     emit_u32("RAM_SAMPLE_FRAME", frame);
     inspect_saveblock_pointers(frame);
+#ifdef MGBA_POKEMON_BATTLE_SCAN_V6
+    {
+        size_t ewram_size = 0;
+        const uint8_t *ewram = (const uint8_t *)s_core->getMemoryBlock(
+            s_core, s_ewram.id, &ewram_size);
+        size_t iwram_size = 0;
+        const uint8_t *iwram = (const uint8_t *)s_core->getMemoryBlock(
+            s_core, s_iwram.id, &iwram_size);
+        if (ewram && iwram_size == 0x8000u && ewram_size == 0x40000u) {
+            uint32_t ptr1 = read_le32(iwram +
+                (IWRAM_SAVE1_PTR_SLOT - GBA_IWRAM_START));
+            if (pointer_has_range(ptr1, SAVE1_SIZE))
+                inspect_live_battle(frame, ewram, ptr1);
+            else
+                emit("BATTLE_SCAN_STATUS=SAVE1_POINTER_INVALID\n");
+        } else {
+            emit("BATTLE_SCAN_STATUS=MEMORY_UNAVAILABLE\n");
+        }
+    }
+#endif
 }

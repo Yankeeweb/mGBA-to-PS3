@@ -808,7 +808,11 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
         emit(line);
     }
 #endif
-    emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_AND_OPPONENT_MATCH\n");
+#if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
+    emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_MATCH_WITH_ADJACENT_PLAUSIBLE_RECORD\\n");
+#else
+    emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_AND_OPPONENT_MATCH\\n");
+#endif
 }
 #endif
 

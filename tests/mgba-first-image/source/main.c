@@ -27,7 +27,10 @@
 #include "pokemon_ram_reader.h"
 #endif
 
-#ifdef MGBA_ROM_BROWSER
+#if defined(MGBA_POKEMON_SAVE_CANDIDATE_V2)
+#define BUILD_LABEL "MGBA-PS3-POKEMON-SAVEBLOCK-CANDIDATE-V2-20261229"
+static char log_path[192];
+#elif defined(MGBA_ROM_BROWSER)
 #define LOG_PATH "/dev_hdd0/tmp/mgba_ps3_rom_browser_v1.txt"
 #define BUILD_LABEL "MGBA-PS3-ROM-BROWSER-V1"
 #elif defined(MGBA_RSX_SCALE)
@@ -1196,8 +1199,19 @@ int main(void) {
     uint64_t frame_start, phase_start;
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
+    #ifdef MGBA_POKEMON_SAVE_CANDIDATE_V2
+    (void)snprintf(log_path, sizeof(log_path),
+        "/dev_hdd0/tmp/mgba_ps3_pokemon_saveblock_candidate_v2_20261229_%llu.txt",
+        (unsigned long long)sysGetSystemTime());
+    if (sysFsOpen(log_path, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
+    record(BUILD_LABEL "\n");
+    record("LOG_FILE_PATH=");
+    record(log_path);
+    record("\nSTAGE=MAIN_REACHED\n");
+    #else
     if (sysFsOpen(LOG_PATH, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
     record(BUILD_LABEL "\nSTAGE=MAIN_REACHED\n");
+    #endif
 
     host_addr = memalign(1024 * 1024, HOST_SIZE);
     if (!host_addr) { record("STAGE=HOST_ALLOC_FAILED\n"); cleanup(); return 12; }

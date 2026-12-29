@@ -67,7 +67,7 @@ jobs:
           cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
           cmake --build mgba-build --parallel 2 2>&1 | tee mgba-pokemon-battle-layout-audit-v8-core-build-${GITHUB_RUN_ID}.log
           test -s mgba-build/libmgba.a
-      - name: Build FAST + RSX GPU encounter tracker package
+      - name: Build FAST + RSX GPU battle layout audit package
         run: |
           set -euxo pipefail
           target="mgba_ps3_pokemon_battle_layout_audit_v8_${GITHUB_RUN_ID}"
@@ -83,7 +83,7 @@ jobs:
           readelf -h "mgba_ps3_pokemon_battle_layout_audit_v8_${GITHUB_RUN_ID}.elf" | tee mgba-pokemon-battle-layout-audit-v8-elf-header-${GITHUB_RUN_ID}.txt
           grep -q "ELF64" mgba-pokemon-battle-layout-audit-v8-elf-header-${GITHUB_RUN_ID}.txt
           grep -q "PowerPC64" mgba-pokemon-battle-layout-audit-v8-elf-header-${GITHUB_RUN_ID}.txt
-      - name: Upload uniquely named encounter tracker artifacts
+      - name: Upload uniquely named V8 audit artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mgba-ps3-pokemon-battle-layout-audit-v8-${{ github.run_id }}
@@ -97,7 +97,7 @@ jobs:
             mgba-pokemon-battle-layout-audit-v8-core-build-${GITHUB_RUN_ID}.log
             mgba-pokemon-battle-layout-audit-v8-package-build-${GITHUB_RUN_ID}.log
 
-      - name: Package V7 downloads into a uniquely named ZIP
+      - name: Package V8 downloads into a uniquely named ZIP
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -131,13 +131,3 @@ jobs:
                   z.write(path, arcname=path)
           print(f"Created {base}.zip ({os.path.getsize(base + '.zip')} bytes)")
           PY
-      - name: Publish V7 ZIP as a GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="mgba-pokemon-battle-layout-audit-v8-${GITHUB_RUN_ID}"
-          zip="mgba_ps3_pokemon_battle_layout_audit_v8_${GITHUB_RUN_ID}.zip"
-          gh release create "$tag" "$zip" \
-            --title "mGBA Pokémon Battle Layout Audit V8 — ${GITHUB_RUN_ID}" \
-            --notes "Experimental PS3 HEN package. APPID MGBA00027. ZIP contains the normal PKG, GNPDRM alternative, install notes, and SHA-256 checksums. Built from branch ${GITHUB_REF_NAME}."

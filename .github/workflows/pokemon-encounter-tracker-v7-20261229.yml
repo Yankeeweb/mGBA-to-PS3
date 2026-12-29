@@ -11,7 +11,7 @@ on:
       - ".github/workflows/pokemon-saveblock-validator-v3.yml"
       - "tests/mgba-first-image/**"
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-rom-browser:
     runs-on: ubuntu-latest
@@ -96,3 +96,48 @@ jobs:
             mgba-pokemon-encounter-tracker-v7-elf-header-${GITHUB_RUN_ID}.txt
             mgba-pokemon-encounter-tracker-v7-core-build-${GITHUB_RUN_ID}.log
             mgba-pokemon-encounter-tracker-v7-package-build-${GITHUB_RUN_ID}.log
+
+      - name: Package V7 downloads into a uniquely named ZIP
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, hashlib, os, zipfile
+          run_id = os.environ["GITHUB_RUN_ID"]
+          base = f"mgba_ps3_pokemon_encounter_tracker_v7_{run_id}"
+          files = [
+              f"{base}.pkg",
+              f"{base}.gnpdrm.pkg",
+          ]
+          for path in files:
+              if not os.path.isfile(path) or os.path.getsize(path) == 0:
+                  raise SystemExit(f"Missing package: {path}")
+          with open(f"{base}_INSTALL.txt", "w", encoding="utf-8") as f:
+              f.write("mGBA PS3 Pokémon Encounter Tracker V7\\n")
+              f.write(f"Build run: {run_id}\\n")
+              f.write("APPID: MGBA00026\\n\\n")
+              f.write("Install the normal .pkg on a PS3 with HEN. The .gnpdrm.pkg is included as an alternative.\\n")
+              f.write("This is an experimental Pokémon encounter tracker build; keep your stable mGBA installation unchanged.\\n")
+          files.append(f"{base}_INSTALL.txt")
+          with open(f"{base}_SHA256SUMS.txt", "w", encoding="utf-8") as f:
+              for path in files[:2]:
+                  h = hashlib.sha256()
+                  with open(path, "rb") as src:
+                      for block in iter(lambda: src.read(1024 * 1024), b""):
+                          h.update(block)
+                  f.write(f"{h.hexdigest()}  {path}\\n")
+          files.append(f"{base}_SHA256SUMS.txt")
+          with zipfile.ZipFile(f"{base}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for path in files:
+                  z.write(path, arcname=path)
+          print(f"Created {base}.zip ({os.path.getsize(base + '.zip')} bytes)")
+          PY
+      - name: Publish V7 ZIP as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="mgba-pokemon-encounter-tracker-v7-${GITHUB_RUN_ID}"
+          zip="mgba_ps3_pokemon_encounter_tracker_v7_${GITHUB_RUN_ID}.zip"
+          gh release create "$tag" "$zip" \
+            --title "mGBA Pokémon Encounter Tracker V7 — ${GITHUB_RUN_ID}" \
+            --notes "Experimental PS3 HEN package. APPID MGBA00026. ZIP contains the normal PKG, GNPDRM alternative, install notes, and SHA-256 checksums. Built from branch ${GITHUB_REF_NAME}."

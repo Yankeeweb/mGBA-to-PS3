@@ -22,6 +22,10 @@ static PokemonRamReaderLogFn s_log;
 static struct RamBlockRef s_ewram;
 static struct RamBlockRef s_iwram;
 static int s_is_emerald_family;
+static int s_target_profile_validated;
+static uint32_t s_previous_pointer_hash;
+static uint32_t s_previous_pointer_count;
+static int s_pointer_scan_has_previous;
 
 static void emit(const char *line) {
     if (s_log) s_log(line);
@@ -33,7 +37,7 @@ static void emit_u32(const char *key, uint32_t value) {
     emit(line);
 }
 
-static void emit_rom_identity(struct mCore *core) {
+static int emit_rom_identity(struct mCore *core) {
     uint8_t digest[20];
     char hex[41];
     char line[80];
@@ -49,7 +53,7 @@ static void emit_rom_identity(struct mCore *core) {
 
     if (!core->checksum) {
         emit("ROM_SHA1=UNAVAILABLE\n");
-        return;
+        return 0;
     }
 
     /* One-time identity calculation during initialization, never in runFrame. */
@@ -62,6 +66,13 @@ static void emit_rom_identity(struct mCore *core) {
     hex[40] = '\0';
     (void)snprintf(line, sizeof(line), "ROM_SHA1=%s\n", hex);
     emit(line);
+    {
+        static const uint8_t expected_sha1[20] = {
+            0xFE, 0x15, 0x58, 0xA3, 0xDC, 0xB0, 0x36, 0x0A, 0xB5, 0x58,
+            0x96, 0x8E, 0x09, 0xB6, 0x90, 0x88, 0x8B, 0x84, 0x6D, 0xD9
+        };
+        return memcmp(digest, expected_sha1, sizeof(expected_sha1)) == 0;
+    }
 }
 
 static void emit_block(const char *name, const struct mCoreMemoryBlock *block,
@@ -162,7 +173,7 @@ void pokemon_ram_reader_init(struct mCore *core, PokemonRamReaderLogFn log_fn) {
     s_iwram.expected_size = 0x8000u;
     s_is_emerald_family = 0;
 
-    emit("POKEMON_RAM_READER_V1\n");
+    emit("POKEMON_SAVEBLOCK_CANDIDATE_READER_V2\n");
     if (!core || !core->busRead8 || !core->listMemoryBlocks ||
         !core->getMemoryBlock) {
         emit("RAM_READER_STATUS=CORE_API_UNAVAILABLE\n");
@@ -189,8 +200,17 @@ void pokemon_ram_reader_init(struct mCore *core, PokemonRamReaderLogFn log_fn) {
         emit("RAM_READER_STATUS=DISABLED_UNSUPPORTED_ROM\n");
         return;
     }
-    emit_rom_identity(core);
-    emit("ROM_PROFILE=IDENTITY_CAPTURED_PROFILE_NOT_VALIDATED\n");
+    s_target_profile_validated =
+        code[0] == 'B' && code[1] == 'P' && code[2] == 'E' && code[3] == 'S' &&
+        revision == 0 && core->romSize && core->romSize(core) == 16777216u &&
+        emit_rom_identity(core);
+    emit(s_target_profile_validated
+         ? "ROM_PROFILE=BPES_REV0_SHA1_CAPTURE_MATCH\n"
+         : "ROM_PROFILE=UNVALIDATED_NO_POINTER_SCAN\n");
+    if (!s_target_profile_validated) {
+        emit("RAM_READER_STATUS=DISABLED_PROFILE_MISMATCH\n");
+        return;
+    }
 
     count = core->listMemoryBlocks(core, &blocks);
     if (!blocks || !count) {
@@ -226,9 +246,86 @@ void pokemon_ram_reader_init(struct mCore *core, PokemonRamReaderLogFn log_fn) {
     }
 }
 
+
+#define POINTER_CANDIDATE_REPORT_LIMIT 64u
+
+static void scan_iwram_for_ewram_pointers(uint32_t frame) {
+    size_t actual_size = 0;
+    size_t offset;
+    uint32_t count = 0;
+    uint32_t reported = 0;
+    uint32_t hash = 2166136261u;
+    const uint8_t *memory;
+    char line[192];
+
+    if (!s_core || !s_iwram.found) return;
+    memory = (const uint8_t *)s_core->getMemoryBlock(s_core, s_iwram.id,
+                                                     &actual_size);
+    if (!memory || actual_size != s_iwram.expected_size ||
+        actual_size < 0x8000u) {
+        emit("RAM_POINTER_SCAN_STATUS=IWRAM_UNAVAILABLE\n");
+        return;
+    }
+
+    /* GBA pointers are stored little-endian, regardless of PS3 host endianness. */
+    for (offset = 0; offset + 4u <= 0x8000u; offset += 4u) {
+        uint32_t value = (uint32_t)memory[offset] |
+                         ((uint32_t)memory[offset + 1u] << 8) |
+                         ((uint32_t)memory[offset + 2u] << 16) |
+                         ((uint32_t)memory[offset + 3u] << 24);
+        if (value >= GBA_EWRAM_START &&
+            value < GBA_EWRAM_START + 0x40000u &&
+            (value & 3u) == 0) {
+            uint32_t slot = (uint32_t)offset;
+            uint32_t target_offset = value - GBA_EWRAM_START;
+            uint32_t words[2];
+            unsigned j;
+            ++count;
+            words[0] = slot;
+            words[1] = value;
+            for (j = 0; j < 2; ++j) {
+                hash ^= words[j];
+                hash *= 16777619u;
+            }
+            if (reported < POINTER_CANDIDATE_REPORT_LIMIT) {
+                (void)snprintf(line, sizeof(line),
+                    "RAM_PTR_CANDIDATE_%02u=IWRAM+0x%04X:0x%08X->EWRAM+0x%05X;OFFSET_MOD128=%u\n",
+                    (unsigned)reported, (unsigned)slot, (unsigned)value,
+                    (unsigned)target_offset, (unsigned)(target_offset & 0x7Fu));
+                emit(line);
+                ++reported;
+            }
+        }
+    }
+
+    if (!s_pointer_scan_has_previous || hash != s_previous_pointer_hash ||
+        count != s_previous_pointer_count) {
+        (void)snprintf(line, sizeof(line), "RAM_POINTER_SCAN_FRAME=%u\n",
+                       (unsigned)frame);
+        emit(line);
+        (void)snprintf(line, sizeof(line), "RAM_POINTER_CANDIDATE_COUNT=%u\n",
+                       (unsigned)count);
+        emit(line);
+        (void)snprintf(line, sizeof(line), "RAM_POINTER_CANDIDATES_REPORTED=%u\n",
+                       (unsigned)reported);
+        emit(line);
+        (void)snprintf(line, sizeof(line), "RAM_POINTER_SCAN_FNV1A=%08X\n",
+                       (unsigned)hash);
+        emit(line);
+        emit(count > reported
+             ? "RAM_POINTER_SCAN_TRUNCATED=1\n"
+             : "RAM_POINTER_SCAN_TRUNCATED=0\n");
+        s_previous_pointer_hash = hash;
+        s_previous_pointer_count = count;
+        s_pointer_scan_has_previous = 1;
+    }
+}
+
 void pokemon_ram_reader_sample(uint32_t frame) {
-    if (!s_is_emerald_family || !s_ewram.found || !s_iwram.found) return;
+    if (!s_is_emerald_family || !s_target_profile_validated ||
+        !s_ewram.found || !s_iwram.found) return;
     emit_u32("RAM_SAMPLE_FRAME", frame);
     sample_one("EWRAM", &s_ewram);
     sample_one("IWRAM", &s_iwram);
+    scan_iwram_for_ewram_pointers(frame);
 }

@@ -4,11 +4,11 @@ on:
   push:
     branches: [ experiment/pokemon-party-decrypt-v4-20261229 ]
     paths:
-      - ".github/workflows/pokemon-party-decrypt-v4.yml"
+      - ".github/workflows/pokemon-saveblock-validator-v3.yml"
       - "tests/mgba-first-image/**"
   pull_request:
     paths:
-      - ".github/workflows/pokemon-party-decrypt-v4.yml"
+      - ".github/workflows/pokemon-saveblock-validator-v3.yml"
       - "tests/mgba-first-image/**"
 permissions:
   contents: read

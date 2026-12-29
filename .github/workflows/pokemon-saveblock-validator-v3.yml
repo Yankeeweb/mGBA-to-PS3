@@ -2,7 +2,7 @@ name: mGBA PS3 Pokémon SaveBlock Validator V3
 on:
   workflow_dispatch:
   push:
-    branches: [ experiment/pokemon-saveblock-validator-v3-20261229 ]
+    branches: [ experiment/pokemon-saveblock-validator-v3-20261230 ]
     paths:
       - ".github/workflows/pokemon-saveblock-validator-v3.yml"
       - "tests/mgba-first-image/**"

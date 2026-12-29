@@ -86,7 +86,7 @@ jobs:
       - name: Upload uniquely named party moves validator artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mgba-ps3-pokemon-party-decrypt-v4-${{ github.run_id }}
+          name: mgba-ps3-pokemon-party-moves-v5-${{ github.run_id }}
           if-no-files-found: error
           path: |
             mgba_ps3_pokemon_party_moves_v5_*.elf

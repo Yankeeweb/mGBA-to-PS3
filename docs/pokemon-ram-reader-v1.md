@@ -80,3 +80,34 @@ Solo después de validar la identidad exacta y el layout de SaveBlock, resolver 
 ## Pendiente de verificación
 
 La implementación ya está en la rama, pero todavía no se ha confirmado una ejecución del workflow ni una compilación PPU. La enumeración y las lecturas en consola permanecen sin probar. El módulo no interpreta todavía SaveBlock1/2 ni publica datos de partida.
+
+## Siguiente diagnóstico: identidad exacta y punteros dinámicos
+
+La ejecución en PS3 confirmó que mGBA entrega bloques EWRAM/IWRAM legibles. La muestra V1 de 16 bytes solo demuestra acceso; no identifica SaveBlocks.
+
+Contraste de código de referencia realizado el 2026-12-28 con pret/pokeemerald:
+- src/load_save.c declara gSaveBlock1Ptr y gSaveBlock2Ptr como COMMON_DATA (IWRAM).
+- SetSaveBlocksPointers() calcula un desplazamiento variable dentro de SAVEBLOCK_MOVE_RANGE (128 bytes) y asigna los punteros a los bloques EWRAM. No se deben usar direcciones absolutas fijas para SaveBlock1/2.
+- include/global.h confirma los offsets relativos del perfil de referencia: posición SaveBlock1+0x00; location +0x04 (mapGroup y mapNum son sus dos primeros bytes); party count +0x234; party +0x238; Pokédex owned SaveBlock2+0x28; Pokédex seen SaveBlock2+0x5C.
+- El Makefile de pret genera el archivo .sym mediante make syms; ese archivo deriva de la tabla de símbolos del ELF y permite localizar las variables COMMON_DATA. La dirección de esos símbolos solo será válida para una ROM cuyo código coincida con el build de referencia.
+
+La ROM probada por el usuario informa BPES, revisión 0. Eso no basta para asumir que coincide con el ejecutable de referencia de pret. En particular, el nombre de archivo “Spain” no demuestra por sí solo que sea una compilación oficial o idéntica en código a la ROM inglesa de referencia.
+
+### Cambio diagnóstico V1.1
+
+En el commit 41d4b8fc915f02fed6b175fd53a7735298e91557, pokemon_ram_reader.c registra ahora:
+- ROM_SIZE_BYTES
+- ROM_SHA1
+
+El SHA-1 se calcula una sola vez durante la inicialización con mCore::checksum; no se calcula en el bucle por frame. No se ha cambiado el core, la ruta GPU, el audio, los controles ni el guardado.
+
+### Próximo criterio de avance
+
+1. Compilar e instalar esta revisión diagnóstica en la rama experimental.
+2. Obtener el ROM_SHA1 real de la ROM BPES Rev 0 del usuario.
+3. Compararlo con un build de referencia verificable y decidir si se puede reutilizar el mapa de símbolos.
+4. Generar/consultar el .sym y resolver las direcciones de gSaveBlock1Ptr y gSaveBlock2Ptr.
+5. Leer ambos punteros como enteros little-endian desde IWRAM, validar que apunten dentro de EWRAM y que los rangos completos de SaveBlock1/2 quepan en el bloque.
+6. Solo entonces leer posición, mapa y Pokédex; añadir equipo después, con descifrado de una copia temporal y validación del checksum.
+
+**No implementado todavía:** lectura de los punteros, lectura de SaveBlocks, interpretación de datos de partida o perfil exacto para BPES. La revisión V1.1 solo incorpora el identificador SHA-1 para resolver esa compatibilidad sin adivinar.

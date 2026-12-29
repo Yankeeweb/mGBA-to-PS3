@@ -23,9 +23,6 @@ static struct RamBlockRef s_ewram;
 static struct RamBlockRef s_iwram;
 static int s_is_emerald_family;
 static int s_target_profile_validated;
-static uint32_t s_previous_pointer_hash;
-static uint32_t s_previous_pointer_count;
-static int s_pointer_scan_has_previous;
 
 static void emit(const char *line) {
     if (s_log) s_log(line);
@@ -247,96 +244,231 @@ void pokemon_ram_reader_init(struct mCore *core, PokemonRamReaderLogFn log_fn) {
 }
 
 
-#define POINTER_CANDIDATE_REPORT_LIMIT 64u
 
-struct PointerCandidate {
-    uint32_t slot;
-    uint32_t value;
-};
+#define IWRAM_SAVE1_PTR_SLOT 0x03005D8Cu
+#define IWRAM_SAVE2_PTR_SLOT 0x03005D90u
+#define IWRAM_STORAGE_PTR_SLOT 0x03005D94u
+#define SAVE1_SIZE 0x3D88u
+#define SAVE2_SIZE 0x0F2Cu
+#define POKEDEX_FLAG_BYTES 52u
+#define POKEDEX_SPECIES_LIMIT 386u
 
-static void scan_iwram_for_ewram_pointers(uint32_t frame) {
-    struct PointerCandidate candidates[POINTER_CANDIDATE_REPORT_LIMIT];
-    size_t actual_size = 0;
-    size_t offset;
-    uint32_t count = 0;
-    uint32_t reported = 0;
-    uint32_t hash = 2166136261u;
-    const uint8_t *memory;
-    char line[192];
+static uint32_t s_previous_delta_12;
+static uint32_t s_previous_delta_13;
+static int s_have_previous_deltas;
 
-    if (!s_core || !s_iwram.found) return;
-    memory = (const uint8_t *)s_core->getMemoryBlock(s_core, s_iwram.id,
-                                                     &actual_size);
-    if (!memory || actual_size != s_iwram.expected_size ||
-        actual_size < 0x8000u) {
-        emit("RAM_POINTER_SCAN_STATUS=IWRAM_UNAVAILABLE\\n");
+static uint16_t read_le16(const uint8_t *p) {
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+
+static uint32_t read_le32(const uint8_t *p) {
+    return (uint32_t)p[0] |
+           ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
+static int pointer_has_range(uint32_t address, uint32_t bytes) {
+    uint32_t end = GBA_EWRAM_START + 0x40000u;
+    return address >= GBA_EWRAM_START &&
+           address <= end &&
+           bytes <= end - address;
+}
+
+static unsigned count_bits(const uint8_t *data, size_t length) {
+    unsigned count = 0;
+    size_t i;
+    for (i = 0; i < length; ++i) {
+        uint8_t v = data[i];
+        while (v) {
+            count += v & 1u;
+            v >>= 1;
+        }
+    }
+    return count;
+}
+
+static int owned_is_subset_of_seen(const uint8_t *owned,
+                                   const uint8_t *seen,
+                                   size_t length) {
+    size_t i;
+    for (i = 0; i < length; ++i) {
+        if ((owned[i] & (uint8_t)~seen[i]) != 0) return 0;
+    }
+    return 1;
+}
+
+static void emit_hex32(const char *key, uint32_t value) {
+    char line[112];
+    (void)snprintf(line, sizeof(line), "%s=0x%08X\n",
+                   key, (unsigned)value);
+    emit(line);
+}
+
+static void validate_saveblock1(const uint8_t *ewram, uint32_t address) {
+    uint32_t offset = address - GBA_EWRAM_START;
+    const uint8_t *save = ewram + offset;
+    int16_t x = (int16_t)read_le16(save + 0x00);
+    int16_t y = (int16_t)read_le16(save + 0x02);
+    int map_group = (int8_t)save[0x04];
+    int map_num = (int8_t)save[0x05];
+    unsigned party_count = save[0x234];
+    int coords_ok = x >= -512 && x <= 512 && y >= -512 && y <= 512;
+    int map_ok = map_group >= 0 && map_group <= 127 &&
+                 map_num >= 0 && map_num <= 127;
+    int party_ok = party_count <= 6;
+    char line[128];
+
+    (void)snprintf(line, sizeof(line), "SAVE1_POS_X=%d\n", x); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE1_POS_Y=%d\n", y); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE1_MAP_GROUP=%d\n", map_group); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE1_MAP_NUM=%d\n", map_num); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE1_PARTY_COUNT=%u\n", party_count); emit(line);
+    emit(coords_ok ? "SAVE1_COORDS_CHECK=PLAUSIBLE\n"
+                   : "SAVE1_COORDS_CHECK=OUT_OF_EXPECTED_RANGE\n");
+    emit(map_ok ? "SAVE1_MAP_CHECK=PLAUSIBLE\n"
+                : "SAVE1_MAP_CHECK=OUT_OF_EXPECTED_RANGE\n");
+    emit(party_ok ? "SAVE1_PARTY_COUNT_CHECK=VALID\n"
+                  : "SAVE1_PARTY_COUNT_CHECK=INVALID\n");
+    emit(coords_ok && map_ok && party_ok
+         ? "SAVE1_STRUCTURE_CHECK=PLAUSIBLE\n"
+         : "SAVE1_STRUCTURE_CHECK=FAILED\n");
+}
+
+static void validate_saveblock2(const uint8_t *ewram, uint32_t address) {
+    uint32_t offset = address - GBA_EWRAM_START;
+    const uint8_t *save = ewram + offset;
+    const uint8_t *pokedex = save + 0x18;
+    const uint8_t *owned = pokedex + 0x10;
+    const uint8_t *seen = pokedex + 0x44;
+    unsigned owned_count = count_bits(owned, POKEDEX_FLAG_BYTES);
+    unsigned seen_count = count_bits(seen, POKEDEX_FLAG_BYTES);
+    unsigned mode = pokedex[0x01];
+    unsigned national_magic = pokedex[0x02];
+    unsigned gender = save[0x08];
+    int dex_header_ok = mode <= 1 &&
+        (national_magic == 0 || national_magic == 0xDA);
+    int dex_counts_ok = owned_count <= POKEDEX_SPECIES_LIMIT &&
+        seen_count <= POKEDEX_SPECIES_LIMIT &&
+        owned_count <= seen_count;
+    int dex_subset_ok = owned_is_subset_of_seen(
+        owned, seen, POKEDEX_FLAG_BYTES);
+    int gender_ok = gender <= 1;
+    char line[128];
+
+    (void)snprintf(line, sizeof(line), "SAVE2_PLAYER_GENDER=%u\n", gender); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE2_DEX_MODE=%u\n", mode); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE2_NATIONAL_MAGIC=0x%02X\n",
+                   national_magic); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE2_DEX_OWNED_COUNT=%u\n",
+                   owned_count); emit(line);
+    (void)snprintf(line, sizeof(line), "SAVE2_DEX_SEEN_COUNT=%u\n",
+                   seen_count); emit(line);
+    emit(gender_ok ? "SAVE2_GENDER_CHECK=VALID\n"
+                   : "SAVE2_GENDER_CHECK=INVALID\n");
+    emit(dex_header_ok ? "SAVE2_DEX_HEADER_CHECK=PLAUSIBLE\n"
+                       : "SAVE2_DEX_HEADER_CHECK=FAILED\n");
+    emit(dex_counts_ok ? "SAVE2_DEX_COUNTS_CHECK=PLAUSIBLE\n"
+                       : "SAVE2_DEX_COUNTS_CHECK=FAILED\n");
+    emit(dex_subset_ok ? "SAVE2_OWNED_SUBSET_SEEN_CHECK=VALID\n"
+                       : "SAVE2_OWNED_SUBSET_SEEN_CHECK=FAILED\n");
+    emit(gender_ok && dex_header_ok && dex_counts_ok && dex_subset_ok
+         ? "SAVE2_STRUCTURE_CHECK=PLAUSIBLE\n"
+         : "SAVE2_STRUCTURE_CHECK=FAILED\n");
+}
+
+static void inspect_saveblock_pointers(uint32_t frame) {
+    size_t iwram_size = 0, ewram_size = 0;
+    const uint8_t *iwram;
+    const uint8_t *ewram;
+    uint32_t slot1 = IWRAM_SAVE1_PTR_SLOT - GBA_IWRAM_START;
+    uint32_t slot2 = IWRAM_SAVE2_PTR_SLOT - GBA_IWRAM_START;
+    uint32_t slot3 = IWRAM_STORAGE_PTR_SLOT - GBA_IWRAM_START;
+    uint32_t ptr1, ptr2, ptr3;
+    int valid1, valid2, valid3;
+    char line[160];
+
+    if (!s_core || !s_iwram.found || !s_ewram.found) return;
+    iwram = (const uint8_t *)s_core->getMemoryBlock(
+        s_core, s_iwram.id, &iwram_size);
+    ewram = (const uint8_t *)s_core->getMemoryBlock(
+        s_core, s_ewram.id, &ewram_size);
+    if (!iwram || !ewram || iwram_size != 0x8000u ||
+        ewram_size != 0x40000u || iwram_size < slot3 + 4u) {
+        emit("SAVE_POINTER_READ_STATUS=MEMORY_UNAVAILABLE\n");
         return;
     }
 
-    /* GBA pointers are stored little-endian, regardless of PS3 host endianness. */
-    for (offset = 0; offset + 4u <= 0x8000u; offset += 4u) {
-        uint32_t value = (uint32_t)memory[offset] |
-                         ((uint32_t)memory[offset + 1u] << 8) |
-                         ((uint32_t)memory[offset + 2u] << 16) |
-                         ((uint32_t)memory[offset + 3u] << 24);
-        if (value >= GBA_EWRAM_START &&
-            value < GBA_EWRAM_START + 0x40000u &&
-            (value & 3u) == 0) {
-            uint32_t slot = (uint32_t)offset;
-            uint32_t words[2];
-            unsigned j;
-            if (reported < POINTER_CANDIDATE_REPORT_LIMIT) {
-                candidates[reported].slot = slot;
-                candidates[reported].value = value;
-                ++reported;
-            }
-            ++count;
-            words[0] = slot;
-            words[1] = value;
-            for (j = 0; j < 2; ++j) {
-                hash ^= words[j];
-                hash *= 16777619u;
-            }
-        }
+    ptr1 = read_le32(iwram + slot1);
+    ptr2 = read_le32(iwram + slot2);
+    ptr3 = read_le32(iwram + slot3);
+    valid1 = pointer_has_range(ptr1, SAVE1_SIZE);
+    valid2 = pointer_has_range(ptr2, SAVE2_SIZE);
+    valid3 = pointer_has_range(ptr3, 4u);
+
+    (void)snprintf(line, sizeof(line), "SAVE_POINTER_SAMPLE_FRAME=%u\n",
+                   (unsigned)frame); emit(line);
+    emit_hex32("G_SAVE_BLOCK1_PTR_SLOT", IWRAM_SAVE1_PTR_SLOT);
+    emit_hex32("G_SAVE_BLOCK1_PTR", ptr1);
+    emit_hex32("G_SAVE_BLOCK2_PTR_SLOT", IWRAM_SAVE2_PTR_SLOT);
+    emit_hex32("G_SAVE_BLOCK2_PTR", ptr2);
+    emit_hex32("G_POKEMON_STORAGE_PTR_SLOT", IWRAM_STORAGE_PTR_SLOT);
+    emit_hex32("G_POKEMON_STORAGE_PTR", ptr3);
+
+    emit(valid1 ? "SAVE1_POINTER_RANGE=VALID\n"
+                : "SAVE1_POINTER_RANGE=INVALID\n");
+    emit(valid2 ? "SAVE2_POINTER_RANGE=VALID\n"
+                : "SAVE2_POINTER_RANGE=INVALID\n");
+    emit(valid3 ? "STORAGE_POINTER_RANGE=VALID\n"
+                : "STORAGE_POINTER_RANGE=INVALID\n");
+
+    if (valid1) {
+        (void)snprintf(line, sizeof(line), "SAVE1_EWRAM_OFFSET=0x%05X\n",
+                       (unsigned)(ptr1 - GBA_EWRAM_START)); emit(line);
+        validate_saveblock1(ewram, ptr1);
+    }
+    if (valid2) {
+        (void)snprintf(line, sizeof(line), "SAVE2_EWRAM_OFFSET=0x%05X\n",
+                       (unsigned)(ptr2 - GBA_EWRAM_START)); emit(line);
+        validate_saveblock2(ewram, ptr2);
+    }
+    if (valid3) {
+        (void)snprintf(line, sizeof(line), "STORAGE_EWRAM_OFFSET=0x%05X\n",
+                       (unsigned)(ptr3 - GBA_EWRAM_START)); emit(line);
     }
 
-    if (!s_pointer_scan_has_previous || hash != s_previous_pointer_hash ||
-        count != s_previous_pointer_count) {
-        uint32_t i;
-        for (i = 0; i < reported; ++i) {
-            uint32_t target_offset = candidates[i].value - GBA_EWRAM_START;
-            (void)snprintf(line, sizeof(line),
-                "RAM_PTR_CANDIDATE_%02u=IWRAM+0x%04X:0x%08X->EWRAM+0x%05X;OFFSET_MOD128=%u\\n",
-                (unsigned)i, (unsigned)candidates[i].slot,
-                (unsigned)candidates[i].value, (unsigned)target_offset,
-                (unsigned)(target_offset & 0x7Fu));
-            emit(line);
+    if (valid1 && valid2 && valid3) {
+        uint32_t delta12 = ptr2 - ptr1;
+        uint32_t delta13 = ptr3 - ptr1;
+        (void)snprintf(line, sizeof(line), "SAVE_POINTER_DELTA_2_MINUS_1=0x%08X\n",
+                       (unsigned)delta12); emit(line);
+        (void)snprintf(line, sizeof(line), "SAVE_POINTER_DELTA_3_MINUS_1=0x%08X\n",
+                       (unsigned)delta13); emit(line);
+        if (!s_have_previous_deltas) {
+            s_previous_delta_12 = delta12;
+            s_previous_delta_13 = delta13;
+            s_have_previous_deltas = 1;
+            emit("SAVE_POINTER_RELATION=BASELINE_CAPTURED\n");
+        } else if (delta12 == s_previous_delta_12 &&
+                   delta13 == s_previous_delta_13) {
+            emit("SAVE_POINTER_RELATION=STABLE\n");
+        } else {
+            emit("SAVE_POINTER_RELATION=CHANGED\n");
+            s_previous_delta_12 = delta12;
+            s_previous_delta_13 = delta13;
         }
-        (void)snprintf(line, sizeof(line), "RAM_POINTER_SCAN_FRAME=%u\\n",
-                       (unsigned)frame);
-        emit(line);
-        (void)snprintf(line, sizeof(line), "RAM_POINTER_CANDIDATE_COUNT=%u\\n",
-                       (unsigned)count);
-        emit(line);
-        (void)snprintf(line, sizeof(line), "RAM_POINTER_CANDIDATES_REPORTED=%u\\n",
-                       (unsigned)reported);
-        emit(line);
-        (void)snprintf(line, sizeof(line), "RAM_POINTER_SCAN_FNV1A=%08X\\n",
-                       (unsigned)hash);
-        emit(line);
-        emit(count > reported
-             ? "RAM_POINTER_SCAN_TRUNCATED=1\\n"
-             : "RAM_POINTER_SCAN_TRUNCATED=0\\n");
-        s_previous_pointer_hash = hash;
-        s_previous_pointer_count = count;
-        s_pointer_scan_has_previous = 1;
+    } else {
+        emit("SAVE_POINTER_RELATION=NOT_EVALUATED\n");
     }
+
+    emit(valid1 && valid2 && valid3
+         ? "SAVE_POINTER_READ_STATUS=ALL_THREE_IN_EWRAM\n"
+         : "SAVE_POINTER_READ_STATUS=ONE_OR_MORE_INVALID\n");
 }
+
 void pokemon_ram_reader_sample(uint32_t frame) {
     if (!s_is_emerald_family || !s_target_profile_validated ||
         !s_ewram.found || !s_iwram.found) return;
     emit_u32("RAM_SAMPLE_FRAME", frame);
-    sample_one("EWRAM", &s_ewram);
-    sample_one("IWRAM", &s_iwram);
-    scan_iwram_for_ewram_pointers(frame);
+    inspect_saveblock_pointers(frame);
 }

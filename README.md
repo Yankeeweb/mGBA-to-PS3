@@ -2,7 +2,7 @@
 
 Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, con prioridad en PS3HEN y un flujo de trabajo desde Windows.
 
-> **Estado actualizado (2026-12-28):** mGBA ejecuta juegos GBA en una PS3 Super Slim real con vídeo RSX/GPU visible, controles y audio integrado audible. La ruta de trabajo de referencia es **FAST + GPU**. Las pruebas de presentación han rondado 59.9 FPS, pero eso no demuestra velocidad GBA completa. Pokémon Esmeralda carga desde el selector. El guardado nativo de FFTA está resuelto según confirmación del usuario.
+> **Estado actualizado (2026-12-29):** mGBA ejecuta juegos GBA en una PS3 Super Slim real con vídeo RSX/GPU visible, controles y audio integrado audible. La ruta de trabajo de referencia es **FAST + GPU**. Las pruebas de presentación han rondado 59.9 FPS, pero eso no demuestra velocidad GBA completa. Pokémon Esmeralda carga desde el selector. El guardado nativo de FFTA está resuelto según confirmación del usuario.
 
 ## Entorno objetivo
 
@@ -58,6 +58,70 @@ La identificación de los bloques de guardado de Pokémon Esmeralda está valida
 | SaveBlock2 | `0x05C` | Banderas de especies vistas |
 
 Tamaños de las estructuras según la decompilación de Emerald: SaveBlock1 `0x3D88` bytes y SaveBlock2 `0xF2C` bytes. Las lecturas interpretan explícitamente los valores GBA como little-endian; no se deben mapear estas estructuras directamente a structs nativos PowerPC.
+
+
+### Formato de Pokémon Gen 3: descifrado y checksum
+
+La investigación cruzada de **PKHeX**, **PokeGen 3** y la decompilación **pret/pokeemerald** permite fijar el formato de los registros Pokémon de tercera generación. Esto resuelve las reglas del formato, pero todavía no equivale a haber descifrado un Pokémon real leído desde la RAM de la PS3.
+
+- Pokémon del equipo: **100 bytes (0x64)**.
+- Pokémon de caja: **80 bytes (0x50)**; comparte los primeros 80 bytes con el registro del equipo.
+- Los 20 bytes adicionales del registro de equipo contienen estado y estadísticas actuales.
+
+#### Registro de equipo (100 bytes)
+
+| Offset | Tamaño | Campo |
+|---|---:|---|
+| 0x00 | 4 | Personality Value (PID) |
+| 0x04 | 4 | Original Trainer ID (OTID) |
+| 0x08 | 10 | Apodo |
+| 0x12 | 1 | Idioma |
+| 0x13 | 1 | Flags |
+| 0x14 | 7 | Nombre del entrenador original |
+| 0x1B | 1 | Marcas |
+| 0x1C | 2 | Checksum almacenado |
+| 0x1E | 2 | Campo desconocido |
+| 0x20 | 48 | Cuatro subestructuras cifradas |
+| 0x50 | 4 | Estado |
+| 0x54 | 1 | Nivel |
+| 0x55 | 1 | Mail |
+| 0x56 | 2 | HP actual |
+| 0x58 | 2 | HP máximo |
+| 0x5A | 2 | Ataque |
+| 0x5C | 2 | Defensa |
+| 0x5E | 2 | Velocidad |
+| 0x60 | 2 | Ataque especial |
+| 0x62 | 2 | Defensa especial |
+
+Los cuatro bloques lógicos de 12 bytes son **Growth**, **Attacks**, **EV/Condition** y **Miscellaneous**. El orden físico de esos bloques depende de la permutación PID módulo 24.
+
+#### Descifrado y validación
+
+1. Leer PID y OTID como enteros little-endian.
+2. Calcular la clave PID XOR OTID.
+3. Aplicar XOR con esa clave a las 12 palabras de 32 bits del área cifrada de 48 bytes.
+4. Reordenar los cuatro bloques de 12 bytes según la permutación determinada por PID módulo 24.
+5. Calcular el checksum sumando las 24 palabras de 16 bits del bloque descifrado y conservando el resultado módulo 65536.
+6. Comparar el resultado con el checksum almacenado en 0x1C.
+
+El lector debe trabajar sobre una **copia temporal** de los 100 bytes y nunca escribir el resultado descifrado en la RAM del juego. Todos los campos multibyte se decodifican explícitamente como little-endian, también en el host PowerPC de PS3.
+
+#### Referencias de implementación
+
+- [PKHeX](https://github.com/kwsch/PKHeX): referencia principal para estructuras, permutaciones, cifrado y checksum de Gen 3.
+- [PokeGen 3](https://github.com/nuew/pokegen): implementación independiente útil para contrastar la construcción y el tratamiento de los bloques Gen 3. No confundirlo con el PokeGen clásico 3.1.13, orientado a generaciones posteriores.
+- [pret/pokeemerald](https://github.com/pret/pokeemerald): referencia del propio juego para las estructuras y su interpretación en Emerald.
+
+**Separación importante:** los editores como PKHeX trabajan con estructuras/sectores de archivos de guardado; sus offsets de archivo no se trasladan directamente a RAM. En nuestra aplicación, primero se resuelven los punteros dinámicos de SaveBlock y después se interpreta el registro de 100 bytes desde el array de equipo.
+
+#### Qué queda por validar en la consola
+
+- Leer los 100 bytes de cada integrante desde SaveBlock1 + 0x238, respetando el contador en SaveBlock1 + 0x234.
+- Descifrar y validar checksum de cada integrante real de BPES Rev. 0.
+- Contrastar especie, nivel y movimientos con el menú del juego.
+- Probar cajas (80 bytes) y casos especiales como huevos.
+- Localizar y validar el Pokémon rival/encuentro activo durante un combate; el formato persistente no identifica por sí solo las estructuras activas como gBattleMons.
+- Después, integrar la tabla de tipos y efectividad en el panel DexNav, sin intervenir en la ruta crítica FAST + GPU.
 
 ### Estado y límites de lo demostrado
 

@@ -428,7 +428,7 @@ static void decode_party_record(const uint8_t *record, unsigned slot) {
 
     if (logical[0]) species = read_le16(logical[0] + 0x00);
     if (logical[1]) {
-        for (i = 0; i < 4u; ++i) moves[i] = read_le16(logical[1] + 0x02u + i * 2u);
+        for (i = 0; i < 4u; ++i) moves[i] = read_le16(logical[1] + i * 2u);
     }
     for (i = 0; i < PARTY_RECORD_SIZE; ++i) {
         hash ^= record[i];

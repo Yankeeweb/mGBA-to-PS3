@@ -8,7 +8,7 @@ on:
       - "tests/mgba-first-image/**"
   pull_request:
     paths:
-      - ".github/workflows/pokemon-saveblock-validator-v3.yml"
+      - ".github/workflows/pokemon-battle-layout-audit-v8-20261229.yml"
       - "tests/mgba-first-image/**"
 permissions:
   contents: read

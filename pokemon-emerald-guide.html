@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokémon Emerald Version - Prima Official Game Guide (Interactive Reference)</title>
+<style>
+  :root {
+    --emerald-dark: #0f3d24;
+    --emerald-main: #1b6b3e;
+    --emerald-light: #2ca05a;
+    --emerald-bg: #f2f8f4;
+    --gold-accent: #e5b822;
+    --text-dark: #1c2822;
+    --text-muted: #52665b;
+    --card-bg: #ffffff;
+    --border-color: #cfe3d7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--emerald-bg);
+    color: var(--text-dark);
+    line-height: 1.6;
+    display: flex;
+    min-height: 100vh;
+  }
+  aside {
+    width: 280px;
+    background-color: var(--emerald-dark);
+    color: #fff;
+    padding: 1.5rem 1rem;
+    position: fixed;
+    height: 100vh;
+    overflow-y: auto;
+    border-right: 3px solid var(--gold-accent);
+  }
+  aside h1 {
+    font-size: 1.35rem;
+    color: var(--gold-accent);
+    margin-bottom: 0.25rem;
+    line-height: 1.2;
+  }
+  aside p.subtitle {
+    font-size: 0.8rem;
+    color: #b7d9c5;
+    margin-bottom: 1.25rem;
+  }
+  #searchBox {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--emerald-light);
+    background: #0a2918;
+    color: #fff;
+    font-size: 0.9rem;
+    margin-bottom: 1.25rem;
+  }
+  #searchBox::placeholder { color: #82ab93; }
+  nav ul { list-style: none; }
+  nav li { margin-bottom: 0.35rem; }
+  nav a {
+    color: #e1f2e8;
+    text-decoration: none;
+    font-size: 0.9rem;
+    display: block;
+    padding: 0.4rem 0.6rem;
+    border-radius: 5px;
+    transition: background 0.15s;
+  }
+  nav a:hover { background: var(--emerald-main); color: #fff; }
+  nav .nav-section {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--gold-accent);
+    margin: 1rem 0 0.4rem 0.5rem;
+    font-weight: 700;
+  }
+  main {
+    margin-left: 280px;
+    padding: 2rem 2.5rem;
+    max-width: 1100px;
+    width: 100%;
+  }
+  .notice-banner {
+    background: #fff8e1;
+    border-left: 4px solid var(--gold-accent);
+    padding: 0.85rem 1.1rem;
+    border-radius: 6px;
+    margin-bottom: 1.75rem;
+    font-size: 0.9rem;
+    color: #5c4808;
+  }
+  section {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1.75rem;
+    margin-bottom: 2rem;
+    box-shadow: 0 2px 6px rgba(15, 61, 36, 0.05);
+  }
+  h2 {
+    color: var(--emerald-dark);
+    font-size: 1.55rem;
+    border-bottom: 2px solid var(--emerald-light);
+    padding-bottom: 0.4rem;
+    margin-bottom: 1rem;
+  }
+  h3 {
+    color: var(--emerald-main);
+    font-size: 1.18rem;
+    margin: 1.35rem 0 0.6rem;
+  }
+  h4 {
+    color: var(--text-dark);
+    font-size: 1rem;
+    margin: 1rem 0 0.4rem;
+  }
+  p { margin-bottom: 0.8rem; }
+  ul.clean-list { margin: 0.5rem 0 1rem 1.4rem; }
+  ul.clean-list li { margin-bottom: 0.35rem; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+  }
+  th, td {
+    border: 1px solid var(--border-color);
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+  }
+  th {
+    background-color: var(--emerald-dark);
+    color: #fff;
+    font-weight: 600;
+  }
+  tr:nth-child(even) { background-color: #f7fbf8; }
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--emerald-main);
+    margin-right: 0.3rem;
+  }
+  .badge.rock { background: #b8a038; }
+  .badge.fighting { background: #c03028; }
+  .badge.electric { background: #d4a817; color: #1c2822; }
+  .badge.fire { background: #f08030; }
+  .badge.normal { background: #8a8a59; }
+  .badge.flying { background: #7890f0; }
+  .badge.psychic { background: #f85888; }
+  .badge.water { background: #6890f0; }
+  .badge.dark { background: #705848; }
+  .badge.ghost { background: #705898; }
+  .badge.ice { background: #68b8b8; }
+  .badge.dragon { background: #7038f8; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin: 0.75rem 0;
+  }
+  .card-mini {
+    background: #f7fbf8;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .card-mini h4 { margin-top: 0; color: var(--emerald-dark); }
+  .step-list { counter-reset: step; list-style: none; margin-left: 0; }
+  .step-list li {
+    position: relative;
+    padding-left: 2.2rem;
+    margin-bottom: 0.75rem;
+  }
+  .step-list li::before {
+    counter-increment: step;
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0.1rem;
+    width: 1.55rem;
+    height: 1.55rem;
+    background: var(--emerald-main);
+    color: #fff;
+    border-radius: 50%;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.55rem;
+  }
+  @media (max-width: 820px) {
+    body { flex-direction: column; }
+    aside { position: relative; width: 100%; height: auto; }
+    main { margin-left: 0; padding: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <h1>Pokémon Emerald</h1>
+  <p class="subtitle">Prima Official Game Guide • Levi Buchanan (2005)</p>
+  <input type="text" id="searchBox" placeholder="Filtrar secciones o palabras..." onkeyup="filterContent()">
+  <nav>
+    <div class="nav-section">Introducción y Mecánicas</div>
+    <ul>
+      <li><a href="#intro">Bienvenida e Información General</a></li>
+      <li><a href="#pokemon101">Pokémon 101: Captura y Poké Balls</a></li>
+      <li><a href="#evolution">Evolución y Crianza (Egg Groups)</a></li>
+      <li><a href="#battles">Combates, Tipos y Naturalezas</a></li>
+      <li><a href="#hms">Movimientos de Campo (HM y TM)</a></li>
+    </ul>
+    <div class="nav-section">Guía Paso a Paso</div>
+    <ul>
+      <li><a href="#walkthrough">Ruta Rápida (Quick Walkthrough)</a></li>
+      <li><a href="#hoenn-early">Hoenn: Littleroot a Mauville City</a></li>
+      <li><a href="#hoenn-mid">Hoenn: Verdanturf a Fortree City</a></li>
+      <li><a href="#hoenn-late">Hoenn: Route 120 a Victory Road</a></li>
+    </ul>
+    <div class="nav-section">Desafíos Finales</div>
+    <ul>
+      <li><a href="#gyms">Líderes de Gimnasio (1–8)</a></li>
+      <li><a href="#elitefour">Alto Mando y Campeón Wallace</a></li>
+      <li><a href="#postgame">Post-Game: Groudon y Battle Frontier</a></li>
+    </ul>
+  </nav>
+</aside>
+
+<main>
+  <div class="notice-banner">
+    <strong>Nota sobre el archivo fuente:</strong> Este archivo HTML único (autocontenido, sin dependencias externas, listo para GitHub o GitHub Pages) estructura todo el contenido legible de las páginas 1 a 101 del PDF adjunto (<em>Pokémon Emerald Version: Prima Official Game Guide</em>). Las páginas 102 a 242 del PDF original no tienen contenido accesible en la extracción actual; si deseás agregarlas, podés subirlas por partes.
+  </div>
+
+  <section id="intro">
+    <h2>Welcome to Pokémon Emerald</h2>
+    <p><strong>Publisher:</strong> Prima Games (A Division of Random House, Inc.) • <strong>Author:</strong> Levi Buchanan • <strong>ISBN:</strong> 0-7615-5107-7 • <strong>Copyright:</strong> © 2005 Pokémon / Nintendo / Creatures Inc. / GAME FREAK Inc.</p>
+    <p><em>Pokémon Emerald</em> unfolds in the Hoenn region, where you can collect more than 200 Pokémon in your Pokédex. Unlike <em>Pokémon Ruby</em> and <em>Pokémon Sapphire</em>, you are caught as a third party trying to stop both <strong>Team Magma</strong> and <strong>Team Aqua</strong> from altering Hoenn's climate and landmass.</p>
+    <div class="grid-2">
+      <div class="card-mini">
+        <h4>Novedades Principales</h4>
+        <ul class="clean-list">
+          <li><strong>Battle Frontier:</strong> Siete arenas de combate post-liga con reglas especiales.</li>
+          <li><strong>Safari Zone ampliada:</strong> Nueva área desbloqueable tras vencer al Alto Mando.</li>
+          <li><strong>Conectividad:</strong> Compatible con GBA Wireless Adapter, <em>Pokémon Ruby/Sapphire</em>, <em>FireRed/LeafGreen</em>, <em>Pokémon Colosseum</em> y <em>Pokémon Box</em>.</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Estructura de la Guía (Índice Original)</h4>
+        <ul class="clean-list">
+          <li><strong>Pokémon 101 (Págs. 3–13):</strong> Captura, crianza, combates, tipos y naturalezas.</li>
+          <li><strong>Quick Walkthrough (Págs. 14–15) &amp; Map of Hoenn (Págs. 16–17).</strong></li>
+          <li><strong>Keys to Hoenn: Maps and Events (Págs. 18–96):</strong> Rutas, ciudades, Gimnasios y Alto Mando.</li>
+          <li><strong>Legendary Pokémon, Bonus Quests &amp; Battle Frontier (Pág. 97+).</strong></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="pokemon101">
+    <h2>Pokémon 101: Captura, Cañas y Poké Balls</h2>
+    <h3>Métodos de Encuentro</h3>
+    <ul class="clean-list">
+      <li><strong>Hierba Alta (Grass):</strong> Camina por la hierba alta para encuentros aleatorios; usa <em>Repel</em> para evitarlos.</li>
+      <li><strong>Surf y Buceo (Surfing/Diving):</strong> Usa <strong>HM03 (Surf)</strong> en el agua y <strong>HM08 (Dive)</strong> en zonas profundas oscuras (busca en las algas submarinas).</li>
+      <li><strong>Cuevas y Golpe Roca:</strong> En cuevas aparecen Pokémon en cualquier paso; usa <strong>HM06 (Rock Smash)</strong> en rocas pequeñas para encontrar Pokémon ocultos como Geodude.</li>
+      <li><strong>Pesca (Fishing Rods):</strong>
+        <ul>
+          <li><em>Old Rod:</em> Dewford Town (pescador fuera del Gimnasio).</li>
+          <li><em>Good Rod:</em> Route 118 (orilla este).</li>
+          <li><em>Super Rod:</em> Mossdeep City (casa junto al Space Center).</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h3>Tabla de Poké Balls Especiales (Devon Corporation)</h3>
+    <table>
+      <thead>
+        <tr><th>Nombre</th><th>Efecto / Descripción</th><th>Ubicación</th><th>Precio</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Dive Ball</strong></td><td>Facilita capturar Pokémon bajo el agua.</td><td>Mossdeep City Pokémart; Abandoned Ship</td><td>₱1,000</td></tr>
+        <tr><td><strong>Luxury Ball</strong></td><td>Hace que el Pokémon capturado aumente su amistad más rápido.</td><td>Abandoned Ship</td><td>—</td></tr>
+        <tr><td><strong>Master Ball</strong></td><td>Captura cualquier Pokémon sin fallar.</td><td>Lilycove Dept. Store Lottery; Team Aqua Hideout</td><td>—</td></tr>
+        <tr><td><strong>Nest Ball</strong></td><td>Más efectiva contra Pokémon salvajes de nivel bajo.</td><td>Verdanturf Town Pokémart; Route 120; Hideouts</td><td>₱1,000</td></tr>
+        <tr><td><strong>Net Ball</strong></td><td>Más efectiva contra Pokémon de tipo Bicho (Bug) y Agua (Water).</td><td>Mossdeep City Pokémart</td><td>₱1,000</td></tr>
+        <tr><td><strong>Premier Ball</strong></td><td>Poké Ball conmemorativa especial.</td><td>Gratis al comprar 10 Poké Balls; Rustboro City</td><td>—</td></tr>
+        <tr><td><strong>Repeat Ball</strong></td><td>Mayor tasa de captura en especies ya registradas en la Pokédex.</td><td>Rustboro City (tras abrir Rusturf Tunnel); Route 116</td><td>₱1,000</td></tr>
+        <tr><td><strong>Timer Ball</strong></td><td>Aumenta su efectividad cuantos más turnos dura el combate.</td><td>Rustboro City (tras abrir Rusturf Tunnel); Trick House</td><td>₱1,000</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="evolution">
+    <h2>Evolución y Crianza (Day Care Center - Route 119 / 117)</h2>
+    <h3>Evoluciones por Piedra (Evolution Stones)</h3>
+    <table>
+      <thead>
+        <tr><th>Pokémon Base</th><th>Piedra Requerida</th><th>Evolución</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Vulpix</td><td>Fire Stone (Fiery Path / Red Shard)</td><td>Ninetales</td></tr>
+        <tr><td>Pikachu</td><td>Thunderstone (New Mauville / Yellow Shard)</td><td>Raichu</td></tr>
+        <tr><td>Staryu</td><td>Water Stone (Abandoned Ship / Blue Shard)</td><td>Starmie</td></tr>
+        <tr><td>Lombre</td><td>Water Stone (Abandoned Ship / Blue Shard)</td><td>Ludicolo</td></tr>
+        <tr><td>Nuzleaf</td><td>Leaf Stone (Route 119 / Green Shard)</td><td>Shiftry</td></tr>
+        <tr><td>Gloom</td><td>Leaf Stone / Sun Stone (Mossdeep Space Center)</td><td>Vileplume / Bellossom</td></tr>
+        <tr><td>Skitty</td><td>Moon Stone (Meteor Falls)</td><td>Delcatty</td></tr>
+        <tr><td>Jigglypuff</td><td>Moon Stone (Meteor Falls)</td><td>Wigglytuff</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Evoluciones por Intercambio, Amistad y Condiciones Únicas</h3>
+    <div class="grid-2">
+      <div class="card-mini">
+        <h4>Por Intercambio (Trade)</h4>
+        <ul class="clean-list">
+          <li><strong>Kadabra</strong> → Alakazam</li>
+          <li><strong>Machoke</strong> → Machamp</li>
+          <li><strong>Graveler</strong> → Golem</li>
+          <li><strong>Seadra</strong> + Dragon Scale → Kingdra</li>
+          <li><strong>Clamperl</strong> + Deepseascale → Gorebyss</li>
+          <li><strong>Clamperl</strong> + Deepseatooth → Huntail</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Amistad y Únicas</h4>
+        <ul class="clean-list">
+          <li><strong>Amistad (Subir nivel):</strong> Azurill → Marill, Golbat → Crobat, Igglybuff → Jigglypuff, Pichu → Pikachu.</li>
+          <li><strong>Wurmple (Nv. 7):</strong> Silcoon o Cascoon (según personalidad/hora).</li>
+          <li><strong>Feebas:</strong> Maximizar condición <em>Beauty</em> con PokéBlocks → Milotic.</li>
+          <li><strong>Nincada (Nv. 20):</strong> Ninjask (+ Shedinja si tenés Poké Ball y espacio libre en el equipo).</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Grupos Huevo (Egg Groups)</h3>
+    <p>Deja dos Pokémon compatibles de género opuesto en la Guardería (Route 117) para obtener un Huevo (la cría será la forma básica de la madre y heredará movimientos del padre).</p>
+    <table>
+      <thead>
+        <tr><th>Grupo</th><th>Pokémon Incluidos</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Group 0: No Eggs</strong></td><td>Azurill, Baltoy, Beldum, Claydol, Electrode, Groudon, Igglybuff, Kyogre, Latias, Latios, Lunatone, Magnemite, Magneton, Metagross, Metang, Pichu, Rayquaza, Regice, Regirock, Registeel, Shedinja, Solrock, Starmie, Staryu, Voltorb, Wynaut</td></tr>
+        <tr><td><strong>Group 1: Plant</strong></td><td>Bellossom, Breloom, Cacnea, Cacturne, Gloom, Lombre, Lotad, Ludicolo, Nuzleaf, Oddish, Roselia, Seedot, Shiftry, Shroomish, Tropius, Vileplume</td></tr>
+        <tr><td><strong>Group 2: Bug</strong></td><td>Beautifly, Cascoon, Dustox, Flygon, Heracross, Illumise, Masquerain, Nincada, Ninjask, Pinsir, Silcoon, Surskit, Trapinch, Vibrava, Volbeat, Wurmple</td></tr>
+        <tr><td><strong>Group 3: Flying</strong></td><td>Altaria, Crobat, Dodrio, Doduo, Golbat, Natu, Pelipper, Skarmory, Swablu, Swellow, Taillow, Wingull, Xatu, Zubat</td></tr>
+        <tr><td><strong>Group 4: Humanshape</strong></td><td>Abra, Alakazam, Cacnea, Cacturne, Hariyama, Illumise, Kadabra, Machamp, Machoke, Machop, Makuhita, Medicham, Meditite, Sableye, Spinda, Volbeat</td></tr>
+        <tr><td><strong>Group 5: Mineral</strong></td><td>Geodude, Glalie, Golem, Graveler, Nosepass, Snorunt</td></tr>
+        <tr><td><strong>Group 6: Indeterminate</strong></td><td>Banette, Castform, Chimecho, Dusclops, Duskull, Gardevoir, Grimer, Gulpin, Kirlia, Koffing, Magcargo, Muk, Ralts, Shuppet, Slugma, Swalot, Weezing, Wobbuffet</td></tr>
+        <tr><td><strong>Group 7: Ground</strong></td><td>Absol, Blaziken, Camerupt, Combusken, Delcatty, Donphan, Electrike, Exploud, Girafarig, Golduck, Grumpig, Kecleon, Linoone, Loudred, Manectric, Mawile, Mightyena, Ninetales, Numel, Nuzleaf, Phanpy, Pikachu, Poochyena, Psyduck, Raichu, Rhydon, Rhyhorn, Sandshrew, Sandslash, Sealeo, Seedot, Seviper, Shiftry, Skitty, Slaking, Slakoth, Spheal, Spinda, Spoink, Torchic, Torkoal, Vigoroth, Vulpix, Wailmer, Wailord, Walrein, Whismur, Zangoose, Zigzagoon</td></tr>
+        <tr><td><strong>Group 8: Water 1</strong></td><td>Azumarill, Clamperl, Corphish, Corsola, Crawdaunt, Feebas, Golduck, Gorebyss, Horsea, Huntail, Kingdra, Lombre, Lotad, Ludicolo, Marill, Marshtomp, Masquerain, Milotic, Mudkip, Pelipper, Psyduck, Seaking, Sealeo, Spheal, Surskit, Swampert, Walrein, Wingull</td></tr>
+        <tr><td><strong>Group 9: Water 2</strong></td><td>Barboach, Carvanha, Chinchou, Goldeen, Gyarados, Lanturn, Luvdisc, Magikarp, Relicanth, Seaking, Sharpedo, Wailmer, Wailord, Whiscash</td></tr>
+        <tr><td><strong>Group 10: Water 3</strong></td><td>Anorith, Armaldo, Corphish, Corsola, Cradily, Crawdaunt, Lileep, Tentacool, Tentacruel</td></tr>
+        <tr><td><strong>Group 11: Monster</strong></td><td>Aggron, Aron, Exploud, Grovyle, Lairon, Loudred, Marshtomp, Mudkip, Rhydon, Rhyhorn, Sceptile, Swampert, Treecko, Tropius, Whismur</td></tr>
+        <tr><td><strong>Group 12: Fairy</strong></td><td>Azumarill, Breloom, Castform, Delcatty, Glalie, Jigglypuff, Marill, Mawile, Minun, Pikachu, Plusle, Raichu, Roselia, Shroomish, Skitty, Snorunt, Wigglytuff</td></tr>
+        <tr><td><strong>Group 13: Dragon</strong></td><td>Altaria, Bagon, Feebas, Grovyle, Gyarados, Horsea, Kingdra, Magikarp, Milotic, Salamence, Sceptile, Seadra, Seviper, Shelgon, Swablu, Treecko</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="battles">
+    <h2>Combates, Multiplicadores, Estados y Naturalezas</h2>
+    <h3>Multiplicadores de Daño</h3>
+    <table>
+      <thead>
+        <tr><th>Condición</th><th>Multiplicador</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>STAB (Movimiento del mismo tipo que el Pokémon atacante)</td><td><strong>1.5x</strong></td></tr>
+        <tr><td>Movimiento súper efectivo contra el tipo del rival (1 o 2 tipos débiles)</td><td><strong>2x – 4x</strong></td></tr>
+        <tr><td>Golpe Crítico (Critical Hit)</td><td><strong>2x</strong></td></tr>
+        <tr><td>Objeto equipado que potencia el tipo de ataque (ej. Charcoal)</td><td><strong>1.1x</strong></td></tr>
+        <tr><td>Clima: TM18 (Rain Dance) o TM11 (Sunny Day) según el movimiento</td><td><strong>1.5x o 0.5x</strong></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Problemas de Estado y Curas</h3>
+    <table>
+      <thead>
+        <tr><th>Estado</th><th>Efecto</th><th>Curas (Movimientos / Objetos)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Attraction</strong></td><td>50% de probabilidad de no atacar al rival.</td><td>Cambiar Pokémon / Red Flute, Mental Herb</td></tr>
+        <tr><td><strong>Burned</strong></td><td>Daño por turno y reduce el Ataque físico.</td><td>Refresh, Rest / Burn Heal, Full Heal, Rawst Berry, Lum Berry</td></tr>
+        <tr><td><strong>Confusion</strong></td><td>Puede herirse a sí mismo al atacar.</td><td>Cambiar Pokémon / Yellow Flute, Full Heal, Persim Berry, Lum Berry</td></tr>
+        <tr><td><strong>Frozen</strong></td><td>Inmovilizado por hielo.</td><td>Recibir ataque Fuego / Ice Heal, Full Heal, Aspear Berry, Lum Berry</td></tr>
+        <tr><td><strong>Paralysis</strong></td><td>25% de no moverse y reduce la Velocidad.</td><td>Refresh, Rest / Parlyz Heal, Full Heal, Cheri Berry, Lum Berry</td></tr>
+        <tr><td><strong>Poison</strong></td><td>Daño cada turno (aumenta si es intoxicación grave).</td><td>Refresh, Rest / Antidote, Full Heal, Pecha Berry, Lum Berry</td></tr>
+        <tr><td><strong>Sleep</strong></td><td>Incapaz de atacar durante varios turnos.</td><td>Despierta solo / Awakening, Full Heal, Chesto Berry, Lum Berry, Blue Flute</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Naturalezas Pokémon (+10% Crecimiento / -10% Crecimiento)</h3>
+    <table>
+      <thead>
+        <tr><th>Naturaleza</th><th>Sube (+ / O)</th><th>Baja (- / X)</th><th>Naturaleza</th><th>Sube (+ / O)</th><th>Baja (- / X)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Hardy</strong></td><td>Neutral</td><td>Neutral</td><td><strong>Mild</strong></td><td>Sp. Attack</td><td>Defense</td></tr>
+        <tr><td><strong>Lonely</strong></td><td>Attack</td><td>Defense</td><td><strong>Bashful</strong></td><td>Neutral</td><td>Neutral</td></tr>
+        <tr><td><strong>Adamant</strong></td><td>Attack</td><td>Sp. Attack</td><td><strong>Rash</strong></td><td>Sp. Attack</td><td>Sp. Defense</td></tr>
+        <tr><td><strong>Naughty</strong></td><td>Attack</td><td>Sp. Defense</td><td><strong>Quiet</strong></td><td>Sp. Attack</td><td>Speed</td></tr>
+        <tr><td><strong>Brave</strong></td><td>Attack</td><td>Speed</td><td><strong>Calm</strong></td><td>Sp. Defense</td><td>Attack</td></tr>
+        <tr><td><strong>Bold</strong></td><td>Defense</td><td>Attack</td><td><strong>Gentle</strong></td><td>Sp. Defense</td><td>Defense</td></tr>
+        <tr><td><strong>Docile</strong></td><td>Neutral</td><td>Neutral</td><td><strong>Careful</strong></td><td>Sp. Defense</td><td>Sp. Attack</td></tr>
+        <tr><td><strong>Impish</strong></td><td>Defense</td><td>Sp. Attack</td><td><strong>Quirky</strong></td><td>Neutral</td><td>Neutral</td></tr>
+        <tr><td><strong>Lax</strong></td><td>Defense</td><td>Sp. Defense</td><td><strong>Sassy</strong></td><td>Sp. Defense</td><td>Speed</td></tr>
+        <tr><td><strong>Relaxed</strong></td><td>Defense</td><td>Speed</td><td><strong>Timid</strong></td><td>Speed</td><td>Attack</td></tr>
+        <tr><td><strong>Modest</strong></td><td>Sp. Attack</td><td>Attack</td><td><strong>Hasty</strong></td><td>Speed</td><td>Defense</td></tr>
+        <tr><td><strong>Jolly</strong></td><td>Speed</td><td>Sp. Attack</td><td><strong>Naive</strong></td><td>Speed</td><td>Sp. Defense</td></tr>
+        <tr><td><strong>Serious</strong></td><td>Neutral</td><td>Neutral</td><td>—</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Vitaminas para subir estadísticas base:</strong> HP Up (HP), Protein (Attack), Iron (Defense), Calcium (Sp. Attack &amp; Sp. Defense según la guía), Carbos (Speed).</p>
+  </section>
+
+  <section id="hms">
+    <h2>Movimientos de Campo (HM y TM Especiales)</h2>
+    <table>
+      <thead>
+        <tr><th>Movimiento</th><th>Habilidad en el Mapa</th><th>Dónde se obtiene / Medalla necesaria</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>HM01 (Cut)</strong></td><td>Corta arbustos pequeños que bloquean caminos.</td><td>Rustboro City (Cutter's House) • Requiere <em>Stone Badge</em>.</td></tr>
+        <tr><td><strong>HM02 (Fly)</strong></td><td>Vuela instantáneamente a cualquier ciudad visitada.</td><td>Route 119 (tras vencer a Brendan/May) • Requiere <em>Feather Badge</em>.</td></tr>
+        <tr><td><strong>HM03 (Surf)</strong></td><td>Navega sobre el agua.</td><td>Petalburg City (Padre de Wally) • Requiere <em>Balance Badge</em>.</td></tr>
+        <tr><td><strong>HM04 (Strength)</strong></td><td>Mueve rocas grandes redondas.</td><td>Rusturf Tunnel (al romper rocas) • Requiere <em>Heat Badge</em>.</td></tr>
+        <tr><td><strong>HM05 (Flash)</strong></td><td>Ilumina cuevas oscuras.</td><td>Granite Cave (Montañero en la entrada) • Requiere <em>Knuckle Badge</em>.</td></tr>
+        <tr><td><strong>HM06 (Rock Smash)</strong></td><td>Rompe rocas agrietadas.</td><td>Mauville City (casa derecha del Pokémart) • Requiere <em>Dynamo Badge</em>.</td></tr>
+        <tr><td><strong>HM07 (Waterfall)</strong></td><td>Sube cascadas.</td><td>Sootopolis City (Wallace tras despertar a Rayquaza) • Requiere <em>Rain Badge</em>.</td></tr>
+        <tr><td><strong>HM08 (Dive)</strong></td><td>Bucea en zonas de agua profunda oscura.</td><td>Mossdeep City (Casa de Steven) • Requiere <em>Mind Badge</em>.</td></tr>
+        <tr><td><strong>TM28 (Dig)</strong></td><td>Escapa instantáneamente de cuevas.</td><td>Route 114 (Casa del Fossil Maniac).</td></tr>
+        <tr><td><strong>TM43 (Secret Power)</strong></td><td>Crea Bases Secretas en árboles, arbustos o huecos de roca.</td><td>Route 111 (chico frente a un árbol grande).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="walkthrough">
+    <h2>A Quick Walkthrough (Orden Principal de la Historia)</h2>
+    <ol class="step-list">
+      <li><strong>Littleroot Town &amp; Route 101:</strong> Ajusta el reloj de tu cuarto, visita al vecino y rescata al Prof. Birch eligiendo tu inicial (<strong>Treecko, Torchic o Mudkip</strong>).</li>
+      <li><strong>Oldale Town &amp; Route 103:</strong> Combate Rival #1 en Route 103, regresa al laboratorio por la <strong>Pokédex</strong> y recibe las <strong>Running Shoes</strong> de tu madre.</li>
+      <li><strong>Petalburg City, Route 104 &amp; Petalburg Woods:</strong> Habla con Norman en el Gimnasio, ayuda a Wally a capturar un Ralts en Route 102 y derrota al recluta del Team Aqua en Petalburg Woods.</li>
+      <li><strong>Rustboro City &amp; Rusturf Tunnel:</strong> Consigue <strong>HM01 (Cut)</strong>, vence a <strong>Roxanne</strong> (<em>Stone Badge</em>), recupera los Devon Goods y a Peeko en Rusturf Tunnel, y recibe el <strong>PokéNav</strong> del Presidente de Devon.</li>
+      <li><strong>Dewford Town &amp; Granite Cave:</strong> Navega con Mr. Briney, consigue la <strong>Old Rod</strong>, vence a <strong>Brawly</strong> (<em>Knuckle Badge</em>), obtén <strong>HM05 (Flash)</strong> y entrega la carta a Steven en Granite Cave.</li>
+      <li><strong>Slateport City &amp; Route 110:</strong> Entrega los Devon Goods al Capt. Stern en el Museo tras derrotar al Team Aqua, vence a Rival #3 en Route 110 y consigue el <strong>Itemfinder</strong>.</li>
+      <li><strong>Mauville City &amp; Verdanturf Town:</strong> Consigue la <strong>Mach o Acro Bike</strong> y <strong>HM06 (Rock Smash)</strong>, derrota a Wally y luego a <strong>Wattson</strong> (<em>Dynamo Badge</em>). Despeja Rusturf Tunnel para obtener <strong>HM04 (Strength)</strong>.</li>
+      <li><strong>Fallarbor Town, Meteor Falls &amp; Mt. Chimney:</strong> Atraviesa Fiery Path y Route 113, frustra el robo del Meteorito en Meteor Falls, sube en teleférico a Mt. Chimney y derrota a <strong>Maxie</strong> (líder del Team Magma).</li>
+      <li><strong>Lavaridge Town &amp; Petalburg City:</strong> Baja por Jagged Pass, vence a <strong>Flannery</strong> (<em>Heat Badge</em>), recibe las <strong>Go-Goggles</strong> de tu rival y regresa a Petalburg City para vencer a tu padre <strong>Norman</strong> (<em>Balance Badge</em>) y obtener <strong>HM03 (Surf)</strong>.</li>
+      <li><strong>Route 118, Route 119 &amp; Fortree City:</strong> Consigue la <strong>Good Rod</strong>, libera el Weather Institute del Team Aqua (recibes <strong>Castform</strong>), vence a Rival #4 por <strong>HM02 (Fly)</strong>, obtén el <strong>Devon Scope</strong> de Steven en Route 120 y vence a <strong>Winona</strong> (<em>Feather Badge</em>).</li>
+      <li><strong>Mt. Pyre, Magma Hideout &amp; Aqua Hideout:</strong> Sube a la cima de Mt. Pyre por el <strong>Magma Emblem</strong>, infiltra la guarida del Team Magma en Jagged Pass (despiertan a Groudon) y luego la guarida del Team Aqua en Lilycove City (consigue la <strong>Master Ball</strong>).</li>
+      <li><strong>Mossdeep City &amp; Seafloor Cavern:</strong> Vence a <strong>Tate y Liza</strong> (<em>Mind Badge</em>), ayuda a Steven en el Space Center contra Team Magma y recibe <strong>HM08 (Dive)</strong>. Bucea en Route 128 hacia Seafloor Cavern y derrota a <strong>Archie</strong> (despierta a Kyogre).</li>
+      <li><strong>Sootopolis City &amp; Sky Pillar:</strong> Habla con Steven y Wallace en la Cave of Origin, sube la Sky Pillar para despertar a <strong>Rayquaza</strong>, calma el clima en Sootopolis, recibe <strong>HM07 (Waterfall)</strong> y vence a <strong>Juan</strong> (<em>Rain Badge</em>).</li>
+      <li><strong>Victory Road &amp; Ever Grande City:</strong> Sube la cascada, cruza Victory Road, vence a Wally y desafía al <strong>Alto Mando (Elite Four)</strong> y al Campeón <strong>Wallace</strong>.</li>
+    </ol>
+  </section>
+
+  <section id="hoenn-early">
+    <h2>Detalles de Rutas y Ciudades: Inicio hasta Mauville City</h2>
+    <div class="grid-2">
+      <div class="card-mini">
+        <h4>Littleroot Town &amp; Routes 101–103</h4>
+        <ul class="clean-list">
+          <li><strong>Littleroot:</strong> Iniciales (Mudkip, Torchic, Treecko), Pokédex, Running Shoes, Amulet Coin (tras vencer a Norman), S.S. Ticket (post-liga).</li>
+          <li><strong>Route 101:</strong> Poochyena, Wurmple, Zigzagoon.</li>
+          <li><strong>Route 102:</strong> Lotad, Poochyena, Ralts (Raro), Seedot (Raro), Wurmple, Zigzagoon.</li>
+          <li><strong>Route 103:</strong> Combate Rival #1.</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Petalburg City, Route 104 &amp; Woods</h4>
+        <ul class="clean-list">
+          <li><strong>Route 104:</strong> Wailmer Pail (Flower Shop), TM09 (Bullet Seed) fuera de la floristería.</li>
+          <li><strong>Petalburg Woods:</strong> Shroomish, Slakoth (Raro), Cascoon, Silcoon, Taillow, Wurmple. Objetos: Miracle Seed, Great Ball, Ether.</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Rustboro, Route 116 &amp; Rusturf Tunnel</h4>
+        <ul class="clean-list">
+          <li><strong>Rustboro:</strong> Quick Claw (Escuela), intercambio Ralts por Seedot, Premier Ball (edificio sur de Devon), Exp. Share (Presidente de Devon tras entregar carta a Steven).</li>
+          <li><strong>Route 116:</strong> Nincada, Skitty (Raro), Taillow, Whismur.</li>
+          <li><strong>Rusturf Tunnel:</strong> Whismur (Muy común), HM04 (Strength).</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Dewford, Granite Cave, Slateport &amp; Mauville</h4>
+        <ul class="clean-list">
+          <li><strong>Dewford / Granite Cave:</strong> Silk Scarf (casa junto al muelle), Old Rod, Everstone, TM47 (Steel Wing), Aron, Makuhita, Abra, Sableye.</li>
+          <li><strong>Slateport City:</strong> PokéBlock Case (Fan Club), Soothe Bell, Tutor de Swagger, mercado al aire libre.</li>
+          <li><strong>Route 110 &amp; Mauville:</strong> Trick House (8 desafíos), Electrike, Plusle, Minun, Gulpin. En Mauville: Coin Case (cambia Harbor Mail), Game Corner (TM13 Ice Beam, TM24 Thunderbolt, TM35 Flamethrower por 4,000 fichas).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="hoenn-mid">
+    <h2>Detalles de Rutas y Ciudades: Verdanturf a Fortree City</h2>
+    <div class="grid-2">
+      <div class="card-mini">
+        <h4>Route 117 &amp; Verdanturf Town</h4>
+        <ul class="clean-list">
+          <li><strong>Route 117:</strong> Pokémon Day Care Center; Volbeat (Muy raro), Illumise, Oddish, Marill.</li>
+          <li><strong>Verdanturf:</strong> Evaluadora de amistad, Battle Tent (combates de 3 turnos sin elegir ataques), TM45 (Attract) en Rusturf Tunnel.</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Routes 111–112, Fiery Path &amp; Route 113</h4>
+        <ul class="clean-list">
+          <li><strong>Route 111:</strong> Familia Winstrate (premio: Macho Brace), Trainer Hill, Ruinas del Desierto (Regirock post-Sealed Chamber).</li>
+          <li><strong>Route 112 / Mirage Tower:</strong> TM43 (Secret Power). Con Go-Goggles entras a Mirage Tower para elegir entre <strong>Claw Fossil</strong> (Anorith) o <strong>Root Fossil</strong> (Lileep).</li>
+          <li><strong>Fiery Path:</strong> Fire Stone, TM06 (Toxic), Torkoal, Numel, Slugma, Koffing, Grimer.</li>
+          <li><strong>Route 113:</strong> Glass Workshop (Soot Sack para canjear ceniza por flautas y muebles), Skarmory (Raro), Spinda.</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Fallarbor, Route 114 &amp; Meteor Falls</h4>
+        <ul class="clean-list">
+          <li><strong>Fallarbor Town:</strong> Tutor de Movimientos (pide Heart Scale), Battle Tent (reglas de jueces Mind/Skill/Body), TM27 (Return) de Prof. Cozmo.</li>
+          <li><strong>Route 114:</strong> Casa de Lanette (Lotad Doll), Casa del Fossil Maniac (TM28 Dig), TM05 (Roar), Seviper (Raro), Swablu.</li>
+          <li><strong>Meteor Falls:</strong> Solrock, Lunatone (no en Emerald), Bagon (sala trasera con Waterfall y Surf), TM02 (Dragon Claw), Moon Stone.</li>
+        </ul>
+      </div>
+      <div class="card-mini">
+        <h4>Lavaridge, New Mauville, Route 119 &amp; Fortree</h4>
+        <ul class="clean-list">
+          <li><strong>Lavaridge Town:</strong> Aguas termales (Huevo de Wynaut), Herb Shop (hierbas baratas pero amargas), Charcoal.</li>
+          <li><strong>New Mauville:</strong> Acceso con Basement Key de Wattson; apaga el generador para ganar TM24 (Thunderbolt).</li>
+          <li><strong>Route 119:</strong> Feebas (solo en 6 casillas de agua aleatorias), Tropius (Raro), Leaf Stone, Castform en Weather Institute.</li>
+          <li><strong>Fortree City:</strong> Tienda de escritorios y sillas para Base Secreta, TM10 (Hidden Power), intercambio Volbeat por Plusle.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="hoenn-late">
+    <h2>Detalles de Rutas y Ciudades: Route 120 a Victory Road</h2>
+    <ul class="clean-list">
+      <li><strong>Route 120 &amp; 121:</strong> Absol (Raro), Kecleon invisibles (Devon Scope), Registeel en Ancient Tomb (tras Sealed Chamber), entrada a la <strong>Safari Zone</strong> (₱500 por 30 Safari Balls y 500 pasos; Pikachu, Heracross, Pinsir, Doduo, Girafarig, Rhyhorn, Psyduck).</li>
+      <li><strong>Lilycove City:</strong> Centro Comercial de 5 pisos (Lotería diaria en 1F, TMs en 4F, decoraciones en 5F), Contest Hall, Museo de Arte y <strong>Move Deleter</strong> (borra MOs).</li>
+      <li><strong>Route 122, Mt. Pyre &amp; Route 123:</strong> Shuppet, Duskull, Vulpix, Chimecho (Raro en la cima), TM30 (Shadow Ball), Cleanse Tag. En Route 123: Casa del Berry Master y TM19 (Giga Drain).</li>
+      <li><strong>Route 124, Mossdeep &amp; Shoal Cave:</strong> Buscatesoros en Route 124 cambia Shards por Piedras Evolutivas (Blue→Water, Green→Leaf, Red→Fire, Yellow→Thunder). En Route 125 está <strong>Shoal Cave</strong> (mareas alta/baja; recolecta Shoal Salt y Shoal Shell para crear una Shell Bell; Snorunt en el sótano helado).</li>
+      <li><strong>Sootopolis, Pacifidlog &amp; Sky Pillar:</strong> En Pacifidlog Town: intercambio Bagon por Horsea, TM27 (Return) o TM21 (Frustration), y avistamiento de Mirage Island. En Sky Pillar: Rayquaza (Nv. 70 en la segunda visita).</li>
+      <li><strong>Routes 132–134 &amp; Victory Road:</strong> Corrientes marinas rápidas hacia la <strong>Sealed Chamber</strong> (requiere Relicanth y Wailord para desbloquear a los tres Regis). Victory Road: Aron, Lairon, Hariyama, Mawile, Sableye, Golbat, TM29 (Psychic).</li>
+    </ul>
+  </section>
+
+  <section id="gyms">
+    <h2>Líderes de Gimnasio de Hoenn (Gym Leaders 1–8)</h2>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Líder y Ciudad</th><th>Tipo</th><th>Equipo Pokémon (Nivel)</th><th>Recompensa</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1</strong></td>
+          <td><strong>Roxanne</strong><br>Rustboro City</td>
+          <td><span class="badge rock">ROCK</span></td>
+          <td>Geodude (Nv.12), Geodude (Nv.12), Nosepass (Nv.15)</td>
+          <td><strong>Stone Badge</strong> (Uso de HM01 Cut) + TM39 (Rock Tomb)</td>
+        </tr>
+        <tr>
+          <td><strong>2</strong></td>
+          <td><strong>Brawly</strong><br>Dewford Town</td>
+          <td><span class="badge fighting">FIGHTING</span></td>
+          <td>Machop (Nv.16), Meditite (Nv.16), Makuhita (Nv.19)</td>
+          <td><strong>Knuckle Badge</strong> (Uso de HM05 Flash; obediencia hasta Nv.30) + TM08 (Bulk Up)</td>
+        </tr>
+        <tr>
+          <td><strong>3</strong></td>
+          <td><strong>Wattson</strong><br>Mauville City</td>
+          <td><span class="badge electric">ELECTRIC</span></td>
+          <td>Electrike (Nv.20), Magneton (Nv.22), Manectric (Nv.24), Voltorb (Nv.20)</td>
+          <td><strong>Dynamo Badge</strong> (Uso de HM06 Rock Smash; sube Velocidad) + TM34 (Shock Wave)</td>
+        </tr>
+        <tr>
+          <td><strong>4</strong></td>
+          <td><strong>Flannery</strong><br>Lavaridge Town</td>
+          <td><span class="badge fire">FIRE</span></td>
+          <td>Slugma (Nv.24), Camerupt (Nv.26), Torkoal (Nv.29), Numel (Nv.24)</td>
+          <td><strong>Heat Badge</strong> (Uso de HM04 Strength; obediencia hasta Nv.50) + TM50 (Overheat)</td>
+        </tr>
+        <tr>
+          <td><strong>5</strong></td>
+          <td><strong>Norman</strong><br>Petalburg City</td>
+          <td><span class="badge normal">NORMAL</span></td>
+          <td>Vigoroth (Nv.27), Slaking (Nv.31), Spinda (Nv.27), Linoone (Nv.29)</td>
+          <td><strong>Balance Badge</strong> (Uso de HM03 Surf; sube Defensa) + TM42 (Facade)</td>
+        </tr>
+        <tr>
+          <td><strong>6</strong></td>
+          <td><strong>Winona</strong><br>Fortree City</td>
+          <td><span class="badge flying">FLYING</span></td>
+          <td>Swablu (Nv.29), Altaria (Nv.33), Tropius (Nv.29), Pelipper (Nv.30), Skarmory (Nv.31)</td>
+          <td><strong>Feather Badge</strong> (Uso de HM02 Fly; obediencia hasta Nv.70) + TM40 (Aerial Ace)</td>
+        </tr>
+        <tr>
+          <td><strong>7</strong></td>
+          <td><strong>Liza &amp; Tate</strong><br>Mossdeep City (2v2)</td>
+          <td><span class="badge psychic">PSYCHIC</span></td>
+          <td>Xatu (Nv.41), Lunatone (Nv.42), Solrock (Nv.42), Claydol (Nv.41)</td>
+          <td><strong>Mind Badge</strong> (Uso de HM08 Dive; sube At. Esp. y Def. Esp.) + TM04 (Calm Mind)</td>
+        </tr>
+        <tr>
+          <td><strong>8</strong></td>
+          <td><strong>Juan</strong><br>Sootopolis City</td>
+          <td><span class="badge water">WATER</span></td>
+          <td>Luvdisc (Nv.41), Whiscash (Nv.41), Sealeo (Nv.43), Crawdaunt (Nv.43), Kingdra (Nv.46)</td>
+          <td><strong>Rain Badge</strong> (Uso de HM07 Waterfall; obediencia total) + TM03 (Water Pulse)</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="elitefour">
+    <h2>Liga Pokémon: Alto Mando (Elite Four) y Campeón</h2>
+    <p>Se recomienda llevar un equipo entre <strong>Nivel 48 y 55+</strong> con ataques de tipo Eléctrico, Hielo, Lucha, Fuego, Tierra y Agua, además de abundantes Max Potions, Full Restores, Revives y Elixirs.</p>
+    <table>
+      <thead>
+        <tr><th>Combate</th><th>Entrenador</th><th>Especialidad</th><th>Equipo Pokémon (Nivel y Tipos)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Elite #1</strong></td>
+          <td><strong>Sidney</strong></td>
+          <td><span class="badge dark">DARK</span></td>
+          <td>Mightyena (Nv.46 Dark), Shiftry (Nv.48 Grass/Dark), Cacturne (Nv.46 Grass/Dark), Crawdaunt (Nv.48 Water/Dark), Absol (Nv.49 Dark)</td>
+        </tr>
+        <tr>
+          <td><strong>Elite #2</strong></td>
+          <td><strong>Phoebe</strong></td>
+          <td><span class="badge ghost">GHOST</span></td>
+          <td>Dusclops (Nv.49 Ghost), Dusclops (Nv.51 Ghost), Banette (Nv.49 Ghost), Banette (Nv.49 Ghost), Sableye (Nv.50 Ghost/Dark)</td>
+        </tr>
+        <tr>
+          <td><strong>Elite #3</strong></td>
+          <td><strong>Glacia</strong></td>
+          <td><span class="badge ice">ICE</span></td>
+          <td>Glalie (Nv.50 Ice), Sealeo (Nv.50 Ice/Water), Sealeo (Nv.52 Ice/Water), Glalie (Nv.52 Ice), Walrein (Nv.53 Ice/Water)</td>
+        </tr>
+        <tr>
+          <td><strong>Elite #4</strong></td>
+          <td><strong>Drake</strong></td>
+          <td><span class="badge dragon">DRAGON</span></td>
+          <td>Shelgon (Nv.52 Dragon), Altaria (Nv.54 Dragon/Flying), Flygon (Nv.53 Ground/Dragon), Kingdra (Nv.53 Water/Dragon), Salamence (Nv.55 Dragon/Flying)</td>
+        </tr>
+        <tr>
+          <td><strong>Champion</strong></td>
+          <td><strong>Wallace</strong></td>
+          <td><span class="badge water">WATER</span></td>
+          <td>Tentacruel (Nv.55 Water), Wailord (Nv.57 Water), Gyarados (Nv.56 Water/Flying), Whiscash (Nv.56 Water/Ground), Ludicolo (Nv.56 Water/Grass), Milotic (Nv.58 Water)</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="postgame">
+    <h2>Post-Game: Legendary Pokémon &amp; Battle Frontier (Pág. 97+)</h2>
+    <h3>Cómo capturar a Groudon</h3>
+    <ul class="clean-list">
+      <li>Tras vencer al Alto Mando y reiniciar en Littleroot Town (recibes el <strong>S.S. Ticket</strong>), viaja al <strong>Weather Institute</strong> en Route 119.</li>
+      <li>Habla con el investigador del segundo piso (extremo derecho) para saber en qué ruta hay una sequía extrema (<strong>Routes 114, 115, 116 o 118</strong>).</li>
+      <li>Dirígete rápidamente a esa ruta y busca la entrada de la <strong>Terra Cave</strong> en una pared rocosa antes de que cambie de ubicación.</li>
+    </ul>
+    <h3>Otras Misiones Post-Liga Mencionadas en el Índice</h3>
+    <ul class="clean-list">
+      <li><strong>S.S. Tidal &amp; Battle Frontier:</strong> Embarca desde Slateport o Lilycove hacia el parque temático de combate con 7 instalaciones (<em>Battle Factory, Battle Dome, Battle Pike, Battle Arena, Battle Palace, Battle Pyramid, Battle Tower</em>).</li>
+      <li><strong>Beldum de regalo:</strong> Tras vencer a Steven en Meteor Falls, visita su casa en Mossdeep City para obtener un Beldum.</li>
+      <li><strong>Siete Pokémon Legendarios disponibles:</strong> Groudon, Kyogre, Rayquaza, Regirock, Regice, Registeel y Latias/Latios.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+function filterContent() {
+  const query = document.getElementById('searchBox').value.toLowerCase();
+  const sections = document.querySelectorAll('main section');
+  sections.forEach(sec => {
+    const text = sec.innerText.toLowerCase();
+    sec.style.display = text.includes(query) ? 'block' : 'none';
+  });
+}
+</script>
+</body>
+</html>

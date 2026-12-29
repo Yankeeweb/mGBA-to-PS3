@@ -27,6 +27,53 @@ Investigación y desarrollo de un port nativo de **mGBA para PlayStation 3**, co
 - Prioridad pendiente: medir y optimizar velocidad real del core, sin degradar vídeo, audio ni controles.
 - Ajustar sincronización de audio con mediciones de producción/consumo/descartes y underruns.
 
+## Pokémon Esmeralda: lectura de RAM y SaveBlocks
+
+La identificación de los bloques de guardado de Pokémon Esmeralda está validada en una PS3 real con la ROM española **BPES Rev. 0**:
+
+- Game Code: `BPES`; revisión: `0`; tamaño: 16 MiB.
+- SHA-1 de la ROM: `FE1558A3DCB0360AB558969E09B690888B846DD9`.
+- Los tres punteros globales se leen directamente desde IWRAM (direcciones GBA):
+  - `0x03005D8C` → `gSaveBlock1Ptr`.
+  - `0x03005D90` → `gSaveBlock2Ptr`.
+  - `0x03005D94` → `gPokemonStoragePtr`.
+- Los valores almacenados en esas posiciones apuntan a EWRAM. Los destinos pueden cambiar durante la ejecución por la reubicación de los SaveBlocks; no deben tratarse como direcciones fijas.
+- En la prueba V3, los tres punteros fueron válidos en las 20 muestras y las estructuras de SaveBlock1/SaveBlock2 resultaron plausibles.
+- Las diferencias relativas observadas fueron estables: `SaveBlock2 - SaveBlock1 = 0xFFFFF054` y `PokemonStorage - SaveBlock1 = 0x00003E08`. Esto concuerda con el desplazamiento común aplicado por el código de Emerald.
+- La muestra registró 1 Pokémon en el equipo, 1 especie capturada y 5 vistas en la Pokédex. Son valores de esa partida/muestra, no constantes del juego.
+
+### Offsets estructurales usados (relativos al comienzo de cada bloque)
+
+| Bloque | Offset | Dato |
+|---|---:|---|
+| SaveBlock1 | `0x000` | Coordenadas X/Y |
+| SaveBlock1 | `0x004` | Ubicación: MapGroup/MapNum |
+| SaveBlock1 | `0x234` | Cantidad de Pokémon en el equipo |
+| SaveBlock1 | `0x238` | Array del equipo |
+| SaveBlock2 | `0x000` | Nombre del jugador |
+| SaveBlock2 | `0x008` | Género del jugador |
+| SaveBlock2 | `0x00A` | ID de entrenador |
+| SaveBlock2 | `0x018` | Inicio de la estructura Pokédex |
+| SaveBlock2 | `0x028` | Banderas de especies capturadas |
+| SaveBlock2 | `0x05C` | Banderas de especies vistas |
+
+Tamaños de las estructuras según la decompilación de Emerald: SaveBlock1 `0x3D88` bytes y SaveBlock2 `0xF2C` bytes. Las lecturas interpretan explícitamente los valores GBA como little-endian; no se deben mapear estas estructuras directamente a structs nativos PowerPC.
+
+### Estado y límites de lo demostrado
+
+- **Confirmado en consola:** acceso a IWRAM/EWRAM, lectura de los tres punteros, destinos válidos, coherencia estructural y estabilidad de sus diferencias relativas durante las muestras.
+- **Todavía pendiente:** descifrado y validación del checksum de cada Pokémon, lectura completa del equipo, comprobación en más transiciones/mapas y validación de otros juegos/perfiles de ROM.
+- El lector de diagnóstico es de solo lectura y toma muestras desde el hilo de emulación. No escribe en RAM ni sustituye el guardado nativo.
+- No implementar save states ni cheats.
+
+Prueba V3: [registro de PS3](https://github.com/Yankeeweb/mGBA-to-PS3/blob/main/mgba_ps3_pokemon_saveblock_validator_v3_20261230_969789197.txt) · [rama experimental](https://github.com/Yankeeweb/mGBA-to-PS3/tree/experiment/pokemon-saveblock-validator-v3-20261230) · [documentación de V3](https://github.com/Yankeeweb/mGBA-to-PS3/blob/experiment/pokemon-saveblock-validator-v3-20261230/docs/POKEMON_SAVEBLOCK_VALIDATOR_V3_20261230.md).
+
+Rendimiento medido durante esa prueba: mediana de 59,917 FPS, mínimo 59,162 y máximo 60,726; CORE mediano 6,4 ms y DRAW mediano 86 µs. Es una medición de presentación bajo esa prueba, no una demostración de velocidad GBA exacta. Se observó además una discrepancia entre `FRAMES_SUBMITTED=19525` y `FRAMES_EXECUTED=12000`, que sigue pendiente de auditoría.
+
+### Presentación gráfica: diferencia de ojos pendiente
+
+La diferencia de tamaño aparente de los ojos observada en la salida de PS3 sigue sin resolverse. El usuario aportó una muestra de mGBA en PC donde los ojos se ven iguales; por tanto, no debe atribuirse al arte original sin una comparación de píxeles. La siguiente verificación debe comparar el framebuffer GBA original de 240×160 con la salida RSX escalada y la referencia de PC, sin modificar la base FAST + GPU antes de localizar la etapa responsable.
+
 ## Frontend, ROMs y texto
 
 - El navegador V1 funcional está en ramas de desarrollo, no en `main`: `feature/minimal-rom-browser-v1` (c062c69) y `feature/console-frontend-v1` (194b62b, rama examinada por la auditoría).

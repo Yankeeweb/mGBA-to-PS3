@@ -33,6 +33,37 @@ static void emit_u32(const char *key, uint32_t value) {
     emit(line);
 }
 
+static void emit_rom_identity(struct mCore *core) {
+    uint8_t digest[20];
+    char hex[41];
+    char line[80];
+    size_t i;
+
+    if (core->romSize) {
+        (void)snprintf(line, sizeof(line), "ROM_SIZE_BYTES=%u\n",
+                       (unsigned)core->romSize(core));
+        emit(line);
+    } else {
+        emit("ROM_SIZE_BYTES=UNAVAILABLE\n");
+    }
+
+    if (!core->checksum) {
+        emit("ROM_SHA1=UNAVAILABLE\n");
+        return;
+    }
+
+    /* One-time identity calculation during initialization, never in runFrame. */
+    memset(digest, 0, sizeof(digest));
+    core->checksum(core, digest, mCHECKSUM_SHA1);
+    for (i = 0; i < sizeof(digest); ++i) {
+        (void)snprintf(hex + i * 2u, sizeof(hex) - i * 2u, "%02X",
+                       (unsigned)digest[i]);
+    }
+    hex[40] = '\0';
+    (void)snprintf(line, sizeof(line), "ROM_SHA1=%s\n", hex);
+    emit(line);
+}
+
 static void emit_block(const char *name, const struct mCoreMemoryBlock *block,
                        const struct RamBlockRef *ref, struct mCore *core) {
     size_t actual_size = 0;
@@ -158,7 +189,8 @@ void pokemon_ram_reader_init(struct mCore *core, PokemonRamReaderLogFn log_fn) {
         emit("RAM_READER_STATUS=DISABLED_UNSUPPORTED_ROM\n");
         return;
     }
-    emit("ROM_PROFILE=FAMILY_ONLY_EXACT_HASH_PENDING\n");
+    emit_rom_identity(core);
+    emit("ROM_PROFILE=IDENTITY_CAPTURED_PROFILE_NOT_VALIDATED\n");
 
     count = core->listMemoryBlocks(core, &blocks);
     if (!blocks || !count) {

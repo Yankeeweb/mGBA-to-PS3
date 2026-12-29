@@ -245,6 +245,7 @@ void pokemon_ram_reader_init(struct mCore *core, PokemonRamReaderLogFn log_fn) {
 
 
 
+/* BPES/BPEE/BPED/BPEF/BPEI retail Emerald share this RAM layout. */
 #define IWRAM_SAVE1_PTR_SLOT 0x03005D8Cu
 #define IWRAM_SAVE2_PTR_SLOT 0x03005D90u
 #define IWRAM_STORAGE_PTR_SLOT 0x03005D94u

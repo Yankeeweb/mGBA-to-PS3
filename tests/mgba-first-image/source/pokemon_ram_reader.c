@@ -273,6 +273,7 @@ static int pointer_has_range(uint32_t address, uint32_t bytes) {
     uint32_t end = GBA_EWRAM_START + 0x40000u;
     return address >= GBA_EWRAM_START &&
            address <= end &&
+           (address & 3u) == 0 &&
            bytes <= end - address;
 }
 

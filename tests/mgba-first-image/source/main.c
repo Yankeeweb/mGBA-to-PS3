@@ -27,8 +27,8 @@
 #include "pokemon_ram_reader.h"
 #endif
 
-#if defined(MGBA_POKEMON_PARTY_DECRYPT_V4)
-#define BUILD_LABEL "MGBA-PS3-POKEMON-PARTY-DECRYPT-V4-20261229"
+#if defined(MGBA_POKEMON_PARTY_MOVES_V5)
+#define BUILD_LABEL "MGBA-PS3-POKEMON-PARTY-MOVES-V5-20261229"
 static char log_path[192];
 #elif defined(MGBA_POKEMON_SAVEBLOCK_VALIDATOR_V3)
 #define BUILD_LABEL "MGBA-PS3-POKEMON-SAVEBLOCK-VALIDATOR-V3-20261230"
@@ -1205,9 +1205,9 @@ int main(void) {
     uint64_t frame_start, phase_start;
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
-    #if defined(MGBA_POKEMON_PARTY_DECRYPT_V4)
+    #if defined(MGBA_POKEMON_PARTY_MOVES_V5)
     (void)snprintf(log_path, sizeof(log_path),
-        "/dev_hdd0/tmp/mgba_ps3_pokemon_party_decrypt_v4_20261229_%llu.txt",
+        "/dev_hdd0/tmp/mgba_ps3_pokemon_party_moves_v5_20261229_%llu.txt",
         (unsigned long long)sysGetSystemTime());
     if (sysFsOpen(log_path, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
     record(BUILD_LABEL "\n");

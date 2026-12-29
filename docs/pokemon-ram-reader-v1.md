@@ -62,9 +62,9 @@ Solo después de validar la identidad exacta y el layout de SaveBlock, resolver 
 - [x] Workflow de referencia identificado y build exitoso consultado.
 - [x] Firmas de la API de bloques de memoria verificadas en el commit fijado de mGBA.
 - [x] Implementar módulo lector independiente: `pokemon_ram_reader.c/.h`.
-- [ ] Compilar PKG de diagnóstico (workflow creado; ejecución todavía no confirmada).
-- [ ] Probar en PS3 y revisar log.
-- [ ] Validar mapa de Esmeralda con SaveBlock real.
+- [x] Compilar PKG de diagnóstico V1; workflow completado correctamente.
+- [x] Probar en PS3 y revisar log: BPES Rev 0, EWRAM/IWRAM enumeradas y legibles.
+- [ ] Obtener identidad exacta de ROM mediante la compilación V1.1; validar mapa de Esmeralda con SaveBlock real.
 
 
 ## Implementación V1 en la rama
@@ -79,7 +79,7 @@ Solo después de validar la identidad exacta y el layout de SaveBlock, resolver 
 
 ## Pendiente de verificación
 
-La implementación ya está en la rama, pero todavía no se ha confirmado una ejecución del workflow ni una compilación PPU. La enumeración y las lecturas en consola permanecen sin probar. El módulo no interpreta todavía SaveBlock1/2 ni publica datos de partida.
+La implementación V1 se compiló y ejecutó en PS3 real. El log confirma Game Code BPES, revisión 0, acceso de lectura validado a EWRAM e IWRAM y muestras repetibles de 16 bytes. El registro cubrió 16.753 fotogramas durante aproximadamente 4 min 40 s, con presentación mayormente cercana a 59,9 FPS. Estas muestras no interpretan SaveBlock1/2 ni publican datos de partida.
 
 ## Siguiente diagnóstico: identidad exacta y punteros dinámicos
 
@@ -111,3 +111,41 @@ El SHA-1 se calcula una sola vez durante la inicialización con mCore::checksum;
 6. Solo entonces leer posición, mapa y Pokédex; añadir equipo después, con descifrado de una copia temporal y validación del checksum.
 
 **No implementado todavía:** lectura de los punteros, lectura de SaveBlocks, interpretación de datos de partida o perfil exacto para BPES. La revisión V1.1 solo incorpora el identificador SHA-1 para resolver esa compatibilidad sin adivinar.
+
+
+## Estado actualizado — 2026-12-28
+
+### V1: build y ejecución en consola confirmados
+
+- Workflow Actions run: [52408397027](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/52408397027), conclusión `success`.
+- La prueba real en PS3 identificó `ROM_GAME_CODE=BPES`, `ROM_REVISION=0`, familia Emerald.
+- mGBA enumeró 12 bloques y validó punteros de lectura para EWRAM (`0x02000000`, 256 KiB) e IWRAM (`0x03000000`, 32 KiB).
+- El muestreo V1 lee solo los primeros 16 bytes de cada bloque. Los hashes observados prueban acceso y variación de memoria, no la ubicación ni el contenido de los SaveBlocks.
+- Rendimiento del registro: 16.753 frames en aproximadamente 279,5 s; la mayoría de ventanas se mantuvo alrededor de 59,3–59,9 FPS. La prueba no demuestra por sí sola velocidad interna GBA exacta.
+- No se modificaron RAM, guardado, core, framebuffer, RSX, audio ni controles.
+
+### V1.1: captura de identidad exacta compilada
+
+Commit: [41d4b8f](https://github.com/Yankeeweb/mGBA-to-PS3/commit/41d4b8fc915f02fed6b175fd53a7735298e91557).
+
+- Añade `ROM_SIZE_BYTES` y `ROM_SHA1` mediante `mCore::romSize` y `mCore::checksum`.
+- El cálculo ocurre una sola vez durante la inicialización, después de cargar la ROM y antes del bucle de `runFrame`.
+- Workflow [52416758406](https://github.com/Yankeeweb/mGBA-to-PS3/actions/runs/52416758406): `success`.
+- Artefacto: `mgba-ps3-pokemon-ram-reader-v1`, ID `18102200189`, SHA-256 `dcd3adff60830c7aba3a6b8c9aa2372b09b172ac21672e2023dea8dd8801d597`.
+- **Pendiente:** ejecutar V1.1 en PS3 y recuperar `ROM_SIZE_BYTES` y `ROM_SHA1`. El log V1 anterior no contiene todavía ese SHA-1.
+
+### Advertencia de compatibilidad regional
+
+El Makefile actual de `pret/pokeemerald` declara como configuración de referencia `GAME_CODE=BPEE`, `REVISION=0`. La ROM del usuario informa `BPES`, revisión 0. Por tanto, no se debe aplicar el mapa de símbolos BPEE a BPES por semejanza de familia o región. Primero hay que obtener el SHA-1 y establecer una correspondencia verificable.
+
+En el código de referencia, `gSaveBlock1Ptr` y `gSaveBlock2Ptr` son variables `COMMON_DATA`. `SetSaveBlocksPointers()` les asigna punteros EWRAM con un desplazamiento variable derivado del trainer ID y de `Random()`, limitado por `SAVEBLOCK_MOVE_RANGE=128`. El archivo `.sym` se genera mediante `make syms` a partir de la tabla de símbolos del ELF. Esas direcciones solo sirven para la ROM cuyo código coincide con ese ELF.
+
+### Próximo paso
+
+1. Ejecutar el PKG V1.1 generado por el workflow 52416758406.
+2. Recuperar del log `ROM_GAME_CODE`, `ROM_REVISION`, `ROM_SIZE_BYTES` y `ROM_SHA1`.
+3. Identificar el binario BPES exacto y determinar si hay símbolos compatibles o si hace falta un perfil específico.
+4. Solo entonces resolver los dos punteros, leerlos como enteros little-endian desde IWRAM y validar que apuntan a rangos completos dentro de EWRAM.
+5. Empezar por coordenadas y mapa; añadir equipo y Pokédex después de validar el layout.
+
+La V1.1 todavía no ha sido probada en la consola. No se considera completada la lectura de datos de partida hasta que mapa/coordenadas se contrasten con el estado visible del juego.

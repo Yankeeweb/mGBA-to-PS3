@@ -27,7 +27,10 @@
 #include "pokemon_ram_reader.h"
 #endif
 
-#if defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+#if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
+#define BUILD_LABEL "MGBA-PS3-POKEMON-BATTLE-LAYOUT-AUDIT-V8-20261229"
+static char log_path[192];
+#elif defined(MGBA_POKEMON_BATTLE_SCAN_V7)
 #define BUILD_LABEL "MGBA-PS3-POKEMON-ENCOUNTER-TRACKER-V7-20261229"
 static char log_path[192];
 #elif defined(MGBA_POKEMON_BATTLE_SCAN_V6)
@@ -1211,7 +1214,16 @@ int main(void) {
     uint64_t frame_start, phase_start;
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
-    #if defined(MGBA_POKEMON_BATTLE_SCAN_V7)
+    #if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
+    (void)snprintf(log_path, sizeof(log_path),
+        "/dev_hdd0/tmp/mgba_ps3_pokemon_battle_layout_audit_v8_20261229_%llu.txt",
+        (unsigned long long)sysGetSystemTime());
+    if (sysFsOpen(log_path, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
+    record(BUILD_LABEL "\n");
+    record("LOG_FILE_PATH=");
+    record(log_path);
+    record("\nSTAGE=MAIN_REACHED\n");
+    #elif defined(MGBA_POKEMON_BATTLE_SCAN_V7)
     (void)snprintf(log_path, sizeof(log_path),
         "/dev_hdd0/tmp/mgba_ps3_pokemon_encounter_tracker_v7_20261229_%llu.txt",
         (unsigned long long)sysGetSystemTime());

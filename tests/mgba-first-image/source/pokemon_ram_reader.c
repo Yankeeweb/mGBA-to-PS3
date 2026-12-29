@@ -379,6 +379,112 @@ static void validate_saveblock2(const uint8_t *ewram, uint32_t address) {
          : "SAVE2_STRUCTURE_CHECK=FAILED\n");
 }
 
+
+#define PARTY_COUNT_OFFSET 0x234u
+#define PARTY_DATA_OFFSET  0x238u
+#define PARTY_RECORD_SIZE  100u
+#define PARTY_BOX_DATA_OFFSET 0x20u
+#define PARTY_SUBSTRUCTURE_SIZE 12u
+
+static uint32_t s_last_party_hash;
+static int s_have_party_hash;
+
+static void decode_party_record(const uint8_t *record, unsigned slot) {
+    static const char *orders[24] = {
+        "GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA",
+        "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+        "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG",
+        "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"
+    };
+    uint8_t decrypted[48];
+    const uint8_t *logical[4] = { NULL, NULL, NULL, NULL };
+    const char *order;
+    uint32_t personality = read_le32(record + 0x00);
+    uint32_t ot_id = read_le32(record + 0x04);
+    uint32_t key = personality ^ ot_id;
+    uint16_t stored_checksum = read_le16(record + 0x1C);
+    uint32_t sum = 0;
+    uint16_t species = 0, moves[4] = {0, 0, 0, 0};
+    unsigned i;
+    char line[160];
+    uint32_t hash = 2166136261u;
+
+    for (i = 0; i < 48u; i += 4u) {
+        uint32_t word = read_le32(record + PARTY_BOX_DATA_OFFSET + i) ^ key;
+        decrypted[i + 0u] = (uint8_t)word;
+        decrypted[i + 1u] = (uint8_t)(word >> 8);
+        decrypted[i + 2u] = (uint8_t)(word >> 16);
+        decrypted[i + 3u] = (uint8_t)(word >> 24);
+    }
+    order = orders[personality % 24u];
+    for (i = 0; i < 4u; ++i) {
+        unsigned logical_index = order[i] == 'G' ? 0u :
+                                 order[i] == 'A' ? 1u :
+                                 order[i] == 'E' ? 2u : 3u;
+        logical[logical_index] = decrypted + i * PARTY_SUBSTRUCTURE_SIZE;
+    }
+    for (i = 0; i < 48u; i += 2u) sum += read_le16(decrypted + i);
+    sum &= 0xFFFFu;
+
+    if (logical[0]) species = read_le16(logical[0] + 0x00);
+    if (logical[1]) {
+        for (i = 0; i < 4u; ++i) moves[i] = read_le16(logical[1] + 0x02u + i * 2u);
+    }
+    for (i = 0; i < PARTY_RECORD_SIZE; ++i) {
+        hash ^= record[i];
+        hash *= 16777619u;
+    }
+
+    (void)snprintf(line, sizeof(line), "PARTY_SLOT=%u\n", slot + 1u); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_PID=0x%08X\n", (unsigned)personality); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_OTID=0x%08X\n", (unsigned)ot_id); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_SPECIES=%u\n", (unsigned)species); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_LEVEL=%u\n", (unsigned)record[0x54]); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_MOVE_1=%u\nPARTY_MOVE_2=%u\nPARTY_MOVE_3=%u\nPARTY_MOVE_4=%u\n",
+                   (unsigned)moves[0], (unsigned)moves[1],
+                   (unsigned)moves[2], (unsigned)moves[3]); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_CHECKSUM_STORED=0x%04X\n",
+                   (unsigned)stored_checksum); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_CHECKSUM_CALCULATED=0x%04X\n",
+                   (unsigned)sum); emit(line);
+    emit(sum == stored_checksum ? "PARTY_CHECKSUM=VALID\n"
+                                : "PARTY_CHECKSUM=INVALID\n");
+    (void)snprintf(line, sizeof(line), "PARTY_RECORD_FNV1A=0x%08X\n",
+                   (unsigned)hash); emit(line);
+}
+
+static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
+    uint32_t offset = save1_address - GBA_EWRAM_START;
+    const uint8_t *save = ewram + offset;
+    unsigned count = save[PARTY_COUNT_OFFSET];
+    unsigned slot;
+    uint32_t hash = 2166136261u;
+    char line[96];
+
+    if (count > 6u || PARTY_DATA_OFFSET + count * PARTY_RECORD_SIZE > SAVE1_SIZE) {
+        emit("PARTY_READ_STATUS=INVALID_COUNT_OR_RANGE\n");
+        return;
+    }
+    for (slot = 0; slot < count; ++slot) {
+        const uint8_t *record = save + PARTY_DATA_OFFSET + slot * PARTY_RECORD_SIZE;
+        unsigned i;
+        for (i = 0; i < PARTY_RECORD_SIZE; ++i) {
+            hash ^= record[i];
+            hash *= 16777619u;
+        }
+    }
+    if (!s_have_party_hash || hash != s_last_party_hash) {
+        (void)snprintf(line, sizeof(line), "PARTY_COUNT=%u\n", count); emit(line);
+        emit("PARTY_RECORD_FORMAT=GEN3_100_BYTE_PARTY\n");
+        for (slot = 0; slot < count; ++slot) {
+            decode_party_record(save + PARTY_DATA_OFFSET + slot * PARTY_RECORD_SIZE, slot);
+        }
+        s_last_party_hash = hash;
+        s_have_party_hash = 1;
+    }
+    emit("PARTY_READ_STATUS=READ_ONLY_DECODE_COMPLETE\n");
+}
+
 static void inspect_saveblock_pointers(uint32_t frame) {
     size_t iwram_size = 0, ewram_size = 0;
     const uint8_t *iwram;
@@ -428,6 +534,7 @@ static void inspect_saveblock_pointers(uint32_t frame) {
         (void)snprintf(line, sizeof(line), "SAVE1_EWRAM_OFFSET=0x%05X\n",
                        (unsigned)(ptr1 - GBA_EWRAM_START)); emit(line);
         validate_saveblock1(ewram, ptr1);
+        inspect_party(ewram, ptr1);
     }
     if (valid2) {
         (void)snprintf(line, sizeof(line), "SAVE2_EWRAM_OFFSET=0x%05X\n",

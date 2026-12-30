@@ -530,3 +530,92 @@ Por eso la clasificación correcta para estos registros es **ROM-REFERENCE / PEN
 3. Añadir las listas de objetos de Almar como contraste independiente del inventario de GameFAQs.
 4. Obtener de los datos de mapas/scripts los IDs y coordenadas reales.
 5. Verificar el resultado contra BPES Rev 0 antes de generar los datos consumidos por el lector V10.
+
+
+---
+
+## 12. Extracción de eventos internos: Ruta 102 y Ruta 104
+
+**Actualización técnica: 2026-12-30.** Se inspeccionaron los archivos `data/maps/Route102/map.json`, `data/maps/Route102/scripts.inc`, `data/maps/Route104/map.json`, `data/maps/Route104/scripts.inc` y `data/scripts/item_ball_scripts.inc` de `pret/pokeemerald`. Son datos de referencia de la versión decompilada; aún no son una validación de la ROM española BPES Rev 0.
+
+### Ruta 102 — eventos de mapa
+
+El mapa de referencia contiene nueve plantillas de objetos/NPC:
+
+| Índice de plantilla (0-based) | Evento | Coordenadas X,Y | Elevación | Script / dato |
+|---:|---|---:|---:|---|
+| 1 | Calvin, entrenador | 33,14 | 3 | `Route102_EventScript_Calvin`; trainer sight/tree ID 3 |
+| 2 | Rick, entrenador | 25,15 | 3 | `Route102_EventScript_Rick`; ID 2 |
+| 3 | Tiana, entrenadora | 8,7 | 3 | `Route102_EventScript_Tiana`; ID 3 |
+| 8 | Allen, entrenador | 19,4 | 3 | `Route102_EventScript_Allen`; ID 3 |
+| 5 | Objeto visible Potion | 11,15 | 3 | `FLAG_ITEM_ROUTE_102_POTION` |
+| 6–7 | Dos árboles de bayas | 24,2 y 25,2 | 3 | Oran y Pecha |
+| 0 y 4 | NPCs no entrenadores | 18,11 y 37,4 | 3 | Diálogo |
+
+Los índices de la tabla son posiciones dentro de `object_events`, no IDs globales de entrenador. La herramienta de generación de mapas emite el índice de objeto como `i + 1`; aun así, no se debe confundir ese local ID de objeto con `trainerId`, número de flag o coordenada.
+
+**Objetos ocultos:** `bg_events` solo contiene dos carteles; no hay entradas `hidden_item` en el mapa Route102 de esta referencia. Esto coincide con la FAQ que indica que no lista objetos ocultos para Ruta 102. Sí hay un objeto visible y dos árboles de bayas.
+
+### Ruta 104 — entrenadores, pickups y objetos ocultos
+
+En el archivo de referencia aparecen estos entrenadores con `trainer_type = TRAINER_TYPE_NORMAL`:
+
+| Entrenador / script | Coordenadas X,Y | Elevación | Nota |
+|---|---:|---:|---|
+| Haley | 31,24 | 3 | Lass; tiene lógica de revancha/Match Call |
+| Ivan | 29,8 | 3 | Fisherman |
+| Gina | 27,15 | 3 | Combate doble con Mia |
+| Mia | 28,15 | 3 | Segundo miembro del mismo combate doble |
+| Winston | 21,25 | 3 | Rich Boy; lógica de revancha/Match Call |
+| Cindy | 11,44 | 3 | Lógica de revancha/Match Call |
+| Billy | 18,67 | 3 | Youngster |
+| Darian | 15,59 | 3 | Fisherman |
+
+La plantilla con gráfico de Bug Catcher en (15,60) está marcada como `TRAINER_TYPE_NONE` y su script es de interacción normal en esta referencia. Esto demuestra que no basta con clasificar por el gráfico/sprite: se debe consultar el tipo de entrenador y el script.
+
+**Objetos visibles (plantillas ITEM_BALL):**
+
+| Objeto | Coordenadas X,Y | Flag |
+|---|---:|---|
+| PP Up | 39,15 | `FLAG_ITEM_ROUTE_104_PP_UP` |
+| Poké Ball | 29,53 | `FLAG_ITEM_ROUTE_104_POKE_BALL` |
+| X Accuracy | 37,22 | `FLAG_ITEM_ROUTE_104_X_ACCURACY` |
+| Potion | 5,8 | `FLAG_ITEM_ROUTE_104_POTION` |
+
+**Objetos ocultos (eventos de fondo):**
+
+| Objeto | Coordenadas X,Y | Elevación | Flag |
+|---|---:|---:|---|
+| Super Potion | 7,6 | 3 | `FLAG_HIDDEN_ITEM_ROUTE_104_SUPER_POTION` |
+| Poké Ball | 3,9 | 3 | `FLAG_HIDDEN_ITEM_ROUTE_104_POKE_BALL` |
+| Potion | 14,55 | 3 | `FLAG_HIDDEN_ITEM_ROUTE_104_POTION` |
+| Antidote | 16,72 | 3 | `FLAG_HIDDEN_ITEM_ROUTE_104_ANTIDOTE` |
+| Heart Scale | 16,64 | 3 | `FLAG_HIDDEN_ITEM_ROUTE_104_HEART_SCALE` |
+
+El mapa contiene además diez árboles/parcelas de bayas con IDs separados; no son objetos ocultos y deben alimentar una categoría distinta del DexNav.
+
+### Discrepancia con el inventario de la FAQ
+
+La tabla de la sección 4 transcribía tres objetos ocultos de Ruta 104 (Antidote, Heart Scale y Potion), pero el mapa de referencia de `pret/pokeemerald` declara cinco. Los dos registros adicionales son Super Potion (7,6) y Poké Ball (3,9). Se conservan ambos conjuntos como evidencia separada; la tabla de la FAQ no debe considerarse completa para Ruta 104 hasta resolver la discrepancia. Las coordenadas anteriores son tiles del mapa de referencia, no ubicaciones confirmadas en BPES Rev 0.
+
+### Consecuencia para el lector DexNav
+
+1. Enumerar por separado `object_events` y `bg_events`.
+2. Los entrenadores salen de `object_events` con `TRAINER_TYPE_NORMAL`; no inferirlos por sprite ni por el nombre del NPC.
+3. Los objetos visibles salen de objetos `ITEM_BALL` y usan flags `FLAG_ITEM_...`.
+4. Los objetos ocultos salen de `bg_events` de tipo `hidden_item` y usan flags `FLAG_HIDDEN_ITEM_...`.
+5. Los árboles de bayas usan `BERRY_TREE_...` y una lógica independiente.
+6. La presencia de un evento en los datos del mapa no basta para afirmar que está activo: hay que aplicar flags de ocultación, estado del mapa y condiciones de historia.
+7. No derivar todavía direcciones RAM ni números absolutos de flags de estos nombres simbólicos. Deben resolverse con las tablas/constantes compiladas de la revisión objetivo.
+
+### Fuentes técnicas consultadas
+
+- `pret/pokeemerald/data/maps/Route102/map.json`
+- `pret/pokeemerald/data/maps/Route102/scripts.inc`
+- `pret/pokeemerald/data/maps/Route104/map.json`
+- `pret/pokeemerald/data/maps/Route104/scripts.inc`
+- `pret/pokeemerald/data/scripts/item_ball_scripts.inc`
+- `pret/pokeemerald/asm/macros/map.inc`
+- `pret/pokeemerald/tools/mapjson/mapjson.cpp`
+
+La macro `bg_hidden_item_event` guarda el ID del objeto y el flag relativo a `FLAG_HIDDEN_ITEMS_START`; la herramienta `mapjson` genera las plantillas de objetos y los eventos de fondo desde el JSON. Esto confirma el formato lógico de la fuente, pero no autoriza a copiar directamente esos offsets o IDs a la RAM del emulador.

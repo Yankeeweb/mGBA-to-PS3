@@ -27,8 +27,8 @@
 #include "pokemon_ram_reader.h"
 #endif
 
-#if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
-#define BUILD_LABEL "MGBA-PS3-POKEMON-BATTLE-LAYOUT-AUDIT-V8-20261229"
+#if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)
+#define BUILD_LABEL "MGBA-PS3-POKEMON-BATTLE-CANDIDATE-AUDIT-V9-20261230"
 static char log_path[192];
 #elif defined(MGBA_POKEMON_BATTLE_SCAN_V7)
 #define BUILD_LABEL "MGBA-PS3-POKEMON-ENCOUNTER-TRACKER-V7-20261229"
@@ -1211,12 +1211,12 @@ int main(void) {
     padInfo padinfo;
     padData paddata;
     uint32_t i, current = 0, frame = 0, keys;
-    uint64_t frame_start, phase_start;
+    uint64_t frame_start, phase_start, ram_reader_start;
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
-    #if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8)
+    #if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)
     (void)snprintf(log_path, sizeof(log_path),
-        "/dev_hdd0/tmp/mgba_ps3_pokemon_battle_layout_audit_v8_20261229_%llu.txt",
+        "/dev_hdd0/tmp/mgba_ps3_pokemon_battle_candidate_audit_v9_20261230_%llu.txt",
         (unsigned long long)sysGetSystemTime());
     if (sysFsOpen(log_path, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
     record(BUILD_LABEL "\n");
@@ -1379,7 +1379,15 @@ int main(void) {
         if ((frame % 600u) == 0) {
             log_number("FRAMES_EXECUTED", frame);
 #ifdef MGBA_POKEMON_RAM_READER
+            ram_reader_start = sysGetSystemTime();
             pokemon_ram_reader_sample(frame);
+            {
+                char timing_line[96];
+                (void)snprintf(timing_line, sizeof(timing_line),
+                    "RAM_READER_SAMPLE_DURATION_US=%llu\\n",
+                    (unsigned long long)(sysGetSystemTime() - ram_reader_start));
+                record(timing_line);
+            }
 #endif
         }
         if (perf_window_frames >= PERF_WINDOW_FRAMES) perf_log_window();

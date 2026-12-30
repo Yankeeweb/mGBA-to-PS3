@@ -783,3 +783,19 @@ La mera presencia en el catálogo no demuestra que un evento esté activo ahora.
 - `pret/pokeemerald/include/constants/flags.h` — flags de items y objetos ocultos.
 - `pret/pokeemerald/src/event_data.c` — lectura de flags.
 - `pret/pokeemerald/src/berry.c` — acceso a registros de árboles de bayas.
+
+
+### F. Implementación experimental V10 en rama separada
+
+Se creó la rama `experiment/pokemon-dexnav-world-reader-v10-20261230` a partir de la base V9, sin modificar la rama estable FAST+GPU ni mezclar este experimento con el frontend principal.
+
+Cambios preparados:
+- Extensión del lector RAM para registrar el mapa/posición actual, flags de derrota de los 11 entrenadores de Ruta 102/104, flags de recogida de objetos visibles y ocultos, y registros BerryTree de los IDs catalogados.
+- Reporte de los seis espacios del equipo: los slots fuera de `partyCount` se informan explícitamente como vacíos; los slots ocupados agregan estado, PS actuales y PS máximos a los datos ya decodificados.
+- El escaneo de mundo solo se ejecuta después de validar el perfil exacto BPES Rev 0 por game code, revisión, tamaño y SHA1, y se mantiene de solo lectura.
+- Se conserva el audit V9 de registros de combate adyacentes como diagnóstico independiente; no se declara validación de `gBattleMons` global.
+- APPID experimental previsto: `MGBA00029`. Log previsto: `/dev_hdd0/tmp/mgba_ps3_pokemon_dexnav_world_reader_v10_20261230_<timestamp>.txt`.
+
+Workflow: `.github/workflows/pokemon-dexnav-world-reader-v10-20261230.yml`.
+
+**Estado al documentar:** código y workflow escritos en la rama experimental. Todavía no hay una ejecución de GitHub Actions confirmada ni un PKG verificado. No instalar ni probar hasta que la compilación finalice correctamente y se revisen los artefactos.

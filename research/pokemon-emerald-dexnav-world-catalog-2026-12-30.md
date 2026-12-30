@@ -542,15 +542,15 @@ Por eso la clasificación correcta para estos registros es **ROM-REFERENCE / PEN
 
 El mapa de referencia contiene nueve plantillas de objetos/NPC:
 
-| Índice de plantilla (0-based) | Evento | Coordenadas X,Y | Elevación | Script / dato |
-|---:|---|---:|---:|---|
+| Índice de plantilla (0-based) | Evento | Trainer ID de referencia | Coordenadas X,Y | Elevación | Script / dato |
+|---:|---|---:|---:|---:|---|
 | 1 | Calvin, entrenador | 318 (`TRAINER_CALVIN_1`) | 33,14 | 3 | `Route102_EventScript_Calvin`; trainer sight/tree ID 3 |
 | 2 | Rick, entrenador | 615 (`TRAINER_RICK`) | 25,15 | 3 | `Route102_EventScript_Rick`; ID 2 |
 | 3 | Tiana, entrenadora | 603 (`TRAINER_TIANA`) | 8,7 | 3 | `Route102_EventScript_Tiana`; ID 3 |
 | 8 | Allen, entrenador | 333 (`TRAINER_ALLEN`) | 19,4 | 3 | `Route102_EventScript_Allen`; ID 3 |
-| 5 | Objeto visible Potion | 11,15 | 3 | `FLAG_ITEM_ROUTE_102_POTION` |
-| 6–7 | Dos árboles de bayas | 24,2 y 25,2 | 3 | Oran y Pecha |
-| 0 y 4 | NPCs no entrenadores | 18,11 y 37,4 | 3 | Diálogo |
+| 5 | Objeto visible Potion | — | 11,15 | 3 | `FLAG_ITEM_ROUTE_102_POTION` |
+| 6–7 | Dos árboles de bayas | — | 24,2 y 25,2 | 3 | Oran y Pecha |
+| 0 y 4 | NPCs no entrenadores | — | 18,11 y 37,4 | 3 | Diálogo |
 
 Los índices de la tabla son posiciones dentro de `object_events`, no IDs globales de entrenador. La herramienta de generación de mapas emite el índice de objeto como `i + 1`; aun así, no se debe confundir ese local ID de objeto con `trainerId`, número de flag o coordenada.
 

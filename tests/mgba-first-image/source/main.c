@@ -1211,7 +1211,10 @@ int main(void) {
     padInfo padinfo;
     padData paddata;
     uint32_t i, current = 0, frame = 0, keys;
-    uint64_t frame_start, phase_start, ram_reader_start;
+    uint64_t frame_start, phase_start;
+#ifdef MGBA_POKEMON_RAM_READER
+    uint64_t ram_reader_start;
+#endif
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
     #if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)

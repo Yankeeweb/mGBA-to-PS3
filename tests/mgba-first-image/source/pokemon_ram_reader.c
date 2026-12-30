@@ -440,7 +440,7 @@ static void decode_party_record(const uint8_t *record, unsigned slot) {
     (void)snprintf(line, sizeof(line), "PARTY_OTID=0x%08X\n", (unsigned)ot_id); emit(line);
     (void)snprintf(line, sizeof(line), "PARTY_SPECIES=%u\n", (unsigned)species); emit(line);
     (void)snprintf(line, sizeof(line), "PARTY_LEVEL=%u\n", (unsigned)record[0x54]); emit(line);
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
     (void)snprintf(line, sizeof(line),
         "PARTY_STATUS=0x%08X\nPARTY_HP=%u\nPARTY_MAX_HP=%u\n",
         (unsigned)read_le32(record + 0x50),
@@ -472,7 +472,7 @@ static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
         emit("PARTY_READ_STATUS=INVALID_COUNT_OR_RANGE\n");
         return;
     }
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
     hash ^= count;
     hash *= 16777619u;
 #endif
@@ -490,7 +490,7 @@ static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
         for (slot = 0; slot < count; ++slot) {
             decode_party_record(save + PARTY_DATA_OFFSET + slot * PARTY_RECORD_SIZE, slot);
         }
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
         for (slot = count; slot < 6u; ++slot) {
             (void)snprintf(line, sizeof(line),
                 "PARTY_SLOT=%u\nPARTY_SLOT_STATE=EMPTY\n", slot + 1u);
@@ -504,11 +504,11 @@ static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
 }
 
 
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
 #define SAVE1_FLAGS_OFFSET 0x1270u
 #define SAVE1_FLAGS_BYTES  0x12Cu
 #define SAVE1_BERRY_TREES_OFFSET 0x169Cu
-#define BERRY_TREE_RECORD_SIZE 6u
+#define BERRY_TREE_RECORD_SIZE 8u
 
 struct DexNavFlagEntry {
     const char *name;
@@ -604,28 +604,38 @@ static void inspect_dexnav_world(const uint8_t *save) {
     for (i = 0; i < sizeof(s_dexnav_trainers) / sizeof(s_dexnav_trainers[0]); ++i) {
         const struct DexNavTrainerEntry *e = &s_dexnav_trainers[i];
         int defeated = dexnav_flag_is_set(save, (uint16_t)(0x500u + e->trainer_id));
+        int on_map = map_group == 0 && map_num == e->map_num;
+        const char *state = defeated < 0 ? "DEFEAT_FLAG_UNAVAILABLE" :
+            defeated ? "DEFEATED" :
+            on_map ? "NOT_DEFEATED_ON_CURRENT_MAP" : "NOT_DEFEATED_OFF_CURRENT_MAP";
         (void)snprintf(line, sizeof(line),
             "DEXNAV_TRAINER=%s\nDEXNAV_TRAINER_MAP_NUM=%u\n"
             "DEXNAV_TRAINER_X=%d\nDEXNAV_TRAINER_Y=%d\n"
-            "DEXNAV_TRAINER_MAP_ACTIVE=%u\nDEXNAV_TRAINER_DEFEATED_FLAG=%d\n",
+            "DEXNAV_TRAINER_ON_CURRENT_MAP=%u\n"
+            "DEXNAV_TRAINER_DEFEATED_FLAG=%d\n"
+            "DEXNAV_TRAINER_STATE=%s\n"
+            "DEXNAV_TRAINER_OBJECT_PRESENCE=NOT_VALIDATED_FROM_SAVE_BLOCK\n",
             e->name, (unsigned)e->map_num, e->x, e->y,
-            (unsigned)(map_group == 0 && map_num == e->map_num),
-            defeated);
+            (unsigned)on_map, defeated, state);
         emit(line);
     }
 
     for (i = 0; i < sizeof(s_dexnav_items) / sizeof(s_dexnav_items[0]); ++i) {
         const struct DexNavItemEntry *e = &s_dexnav_items[i];
         int collected = dexnav_flag_is_set(save, e->flag_id);
+        int on_map = map_group == 0 && map_num == e->map_num;
+        const char *state = collected < 0 ? "COLLECTION_FLAG_UNAVAILABLE" :
+            collected ? "COLLECTED" : "NOT_COLLECTED";
         (void)snprintf(line, sizeof(line),
             "DEXNAV_ITEM=%s\nDEXNAV_ITEM_MAP_NUM=%u\n"
             "DEXNAV_ITEM_X=%d\nDEXNAV_ITEM_Y=%d\n"
-            "DEXNAV_ITEM_HIDDEN=%u\nDEXNAV_ITEM_MAP_ACTIVE=%u\n"
-            "DEXNAV_ITEM_COLLECTED_FLAG=%d\n",
+            "DEXNAV_ITEM_HIDDEN=%u\n"
+            "DEXNAV_ITEM_ON_CURRENT_MAP=%u\n"
+            "DEXNAV_ITEM_COLLECTED_FLAG=%d\n"
+            "DEXNAV_ITEM_COLLECTION_STATE=%s\n"
+            "DEXNAV_ITEM_DISCOVERY_STATE=NOT_EXPOSED_BY_SAVE_FLAG\n",
             e->name, (unsigned)e->map_num, e->x, e->y,
-            (unsigned)e->hidden,
-            (unsigned)(map_group == 0 && map_num == e->map_num),
-            collected);
+            (unsigned)e->hidden, (unsigned)on_map, collected, state);
         emit(line);
     }
 
@@ -634,24 +644,42 @@ static void inspect_dexnav_world(const uint8_t *save) {
         const uint8_t *tree;
         uint8_t stage_flags, water_flags;
         uint32_t offset;
+        char raw[17];
+        unsigned j;
+        int range_ok;
         if (map_group != 0 || map_num != e->map_num) continue;
+        if (e->tree_id >= 128u) {
+            emit("DEXNAV_BERRY_RECORD_CHECK=INVALID_TREE_ID\n");
+            continue;
+        }
         offset = SAVE1_BERRY_TREES_OFFSET +
                  (uint32_t)e->tree_id * BERRY_TREE_RECORD_SIZE;
+        if (offset + BERRY_TREE_RECORD_SIZE > 0x1A9Cu - SAVE1_BERRY_TREES_OFFSET) {
+            emit("DEXNAV_BERRY_RECORD_CHECK=OUT_OF_SAVE_BLOCK_RANGE\n");
+            continue;
+        }
         tree = save + offset;
         stage_flags = tree[1];
         water_flags = tree[5];
+        for (j = 0; j < BERRY_TREE_RECORD_SIZE; ++j)
+            (void)snprintf(raw + j * 2u, sizeof(raw) - j * 2u, "%02X", tree[j]);
+        raw[16] = '\0';
+        range_ok = tree[0] <= 43u && (stage_flags & 0x7Fu) <= 5u && tree[4] <= 10u;
         (void)snprintf(line, sizeof(line),
             "DEXNAV_BERRY=%s\nDEXNAV_BERRY_TREE_ID=%u\n"
+            "DEXNAV_BERRY_RECORD_SIZE=%u\nDEXNAV_BERRY_RECORD_RAW=%s\n"
             "DEXNAV_BERRY_ID=%u\nDEXNAV_BERRY_STAGE=%u\n"
             "DEXNAV_BERRY_STOP_GROWTH=%u\n"
             "DEXNAV_BERRY_MINUTES_NEXT_STAGE=%u\n"
             "DEXNAV_BERRY_YIELD=%u\nDEXNAV_BERRY_REGROWTH_COUNT=%u\n"
-            "DEXNAV_BERRY_WATER_FLAGS=0x%02X\n",
-            e->name, (unsigned)e->tree_id, (unsigned)tree[0],
-            (unsigned)(stage_flags & 0x7Fu),
+            "DEXNAV_BERRY_WATER_FLAGS=0x%02X\n"
+            "DEXNAV_BERRY_BASIC_RANGE_CHECK=%s\n",
+            e->name, (unsigned)e->tree_id, BERRY_TREE_RECORD_SIZE, raw,
+            (unsigned)tree[0], (unsigned)(stage_flags & 0x7Fu),
             (unsigned)(stage_flags >> 7),
             (unsigned)read_le16(tree + 2), (unsigned)tree[4],
-            (unsigned)(water_flags & 0x0Fu), (unsigned)(water_flags >> 4));
+            (unsigned)(water_flags & 0x0Fu), (unsigned)(water_flags >> 4),
+            range_ok ? "PASS" : "FAIL");
         emit(line);
     }
     emit("DEXNAV_WORLD_READ_STATUS=READ_ONLY_COMPLETE\n");
@@ -708,7 +736,7 @@ static void inspect_saveblock_pointers(uint32_t frame) {
                        (unsigned)(ptr1 - GBA_EWRAM_START)); emit(line);
         validate_saveblock1(ewram, ptr1);
         inspect_party(ewram, ptr1);
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
         inspect_dexnav_world(ewram + (ptr1 - GBA_EWRAM_START));
 #endif
     }

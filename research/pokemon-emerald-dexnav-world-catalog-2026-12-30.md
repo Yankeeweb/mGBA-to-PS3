@@ -647,3 +647,25 @@ Estos valores son identificadores lógicos de flags, no offsets de bytes dentro 
 - `pret/pokeemerald/tools/mapjson/mapjson.cpp`
 
 La macro `bg_hidden_item_event` guarda el ID del objeto y el flag relativo a `FLAG_HIDDEN_ITEMS_START`; la herramienta `mapjson` genera las plantillas de objetos y los eventos de fondo desde el JSON. Esto confirma el formato lógico de la fuente, pero no autoriza a copiar directamente esos offsets o IDs a la RAM del emulador.
+
+
+### Cómo se representan los flags en SaveBlock1 (referencia)
+
+La estructura `SaveBlock1` de `include/global.h` sitúa `flags[NUM_FLAG_BYTES]` en el desplazamiento `0x1270`. En `src/event_data.c`, `GetFlagPointer(id)` devuelve `&gSaveBlock1Ptr->flags[id / 8]` para flags normales (antes de `SPECIAL_FLAGS_START`), y `FlagGet` comprueba el bit `id & 7`.
+
+Por tanto, para esta referencia, el cálculo lógico es:
+
+```c
+byte_offset = 0x1270 + (flag_id / 8);
+bit_mask    = 1u << (flag_id & 7);
+is_set      = (saveblock1[byte_offset] & bit_mask) != 0;
+```
+
+Ejemplos calculados:
+- Hidden Potion de Ruta 104, flag `0x219`: byte relativo a SaveBlock1 `0x12B3`, bit 1.
+- Hidden Super Potion, flag `0x220`: byte `0x12B4`, bit 0.
+- Hidden Poké Ball, flag `0x232`: byte `0x12B6`, bit 2.
+- Calvin, flag de entrenador `0x63E`: byte `0x1337`, bit 6.
+- Rick, flag de entrenador `0x767`: byte `0x135C`, bit 7.
+
+Estos son desplazamientos relativos al SaveBlock1 dinámico, no direcciones EWRAM absolutas. Se deben aplicar únicamente después de resolver el puntero actual de SaveBlock1 y verificar que la estructura/constantes coinciden con BPES Rev 0. El lector PS3 debe leer bytes y aplicar la máscara explícitamente, sin casts de estructuras ni asumir endianess del host.

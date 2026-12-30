@@ -439,10 +439,10 @@ static void decode_party_record(const uint8_t *record, unsigned slot) {
     (void)snprintf(line, sizeof(line), "PARTY_PID=0x%08X\n", (unsigned)personality); emit(line);
     (void)snprintf(line, sizeof(line), "PARTY_OTID=0x%08X\n", (unsigned)ot_id); emit(line);
     (void)snprintf(line, sizeof(line), "PARTY_SPECIES=%u\n", (unsigned)species); emit(line);
-    (void)snprintf(line, sizeof(line), "PARTY_LEVEL=%u\\n", (unsigned)record[0x54]); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_LEVEL=%u\n", (unsigned)record[0x54]); emit(line);
 #if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
     (void)snprintf(line, sizeof(line),
-        "PARTY_STATUS=0x%08X\\nPARTY_HP=%u\\nPARTY_MAX_HP=%u\\n",
+        "PARTY_STATUS=0x%08X\nPARTY_HP=%u\nPARTY_MAX_HP=%u\n",
         (unsigned)read_le32(record + 0x50),
         (unsigned)read_le16(record + 0x56),
         (unsigned)read_le16(record + 0x58)); emit(line);
@@ -472,6 +472,10 @@ static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
         emit("PARTY_READ_STATUS=INVALID_COUNT_OR_RANGE\n");
         return;
     }
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+    hash ^= count;
+    hash *= 16777619u;
+#endif
     for (slot = 0; slot < count; ++slot) {
         const uint8_t *record = save + PARTY_DATA_OFFSET + slot * PARTY_RECORD_SIZE;
         unsigned i;
@@ -486,6 +490,13 @@ static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
         for (slot = 0; slot < count; ++slot) {
             decode_party_record(save + PARTY_DATA_OFFSET + slot * PARTY_RECORD_SIZE, slot);
         }
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+        for (slot = count; slot < 6u; ++slot) {
+            (void)snprintf(line, sizeof(line),
+                "PARTY_SLOT=%u\nPARTY_SLOT_STATE=EMPTY\n", slot + 1u);
+            emit(line);
+        }
+#endif
         s_last_party_hash = hash;
         s_have_party_hash = 1;
     }
@@ -581,12 +592,12 @@ static void inspect_dexnav_world(const uint8_t *save) {
     int map_num = save[0x05];
     int16_t player_x = (int16_t)read_le16(save + 0x00);
     int16_t player_y = (int16_t)read_le16(save + 0x02);
-    char line[192];
+    char line[384];
     size_t i;
 
     (void)snprintf(line, sizeof(line),
-        "DEXNAV_MAP_GROUP=%d\\nDEXNAV_MAP_NUM=%d\\n"
-        "DEXNAV_PLAYER_X=%d\\nDEXNAV_PLAYER_Y=%d\\n",
+        "DEXNAV_MAP_GROUP=%d\nDEXNAV_MAP_NUM=%d\n"
+        "DEXNAV_PLAYER_X=%d\nDEXNAV_PLAYER_Y=%d\n",
         map_group, map_num, player_x, player_y);
     emit(line);
 
@@ -594,9 +605,9 @@ static void inspect_dexnav_world(const uint8_t *save) {
         const struct DexNavTrainerEntry *e = &s_dexnav_trainers[i];
         int defeated = dexnav_flag_is_set(save, (uint16_t)(0x500u + e->trainer_id));
         (void)snprintf(line, sizeof(line),
-            "DEXNAV_TRAINER=%s\\nDEXNAV_TRAINER_MAP_NUM=%u\\n"
-            "DEXNAV_TRAINER_X=%d\\nDEXNAV_TRAINER_Y=%d\\n"
-            "DEXNAV_TRAINER_MAP_ACTIVE=%u\\nDEXNAV_TRAINER_DEFEATED_FLAG=%d\\n",
+            "DEXNAV_TRAINER=%s\nDEXNAV_TRAINER_MAP_NUM=%u\n"
+            "DEXNAV_TRAINER_X=%d\nDEXNAV_TRAINER_Y=%d\n"
+            "DEXNAV_TRAINER_MAP_ACTIVE=%u\nDEXNAV_TRAINER_DEFEATED_FLAG=%d\n",
             e->name, (unsigned)e->map_num, e->x, e->y,
             (unsigned)(map_group == 0 && map_num == e->map_num),
             defeated);
@@ -607,10 +618,10 @@ static void inspect_dexnav_world(const uint8_t *save) {
         const struct DexNavItemEntry *e = &s_dexnav_items[i];
         int collected = dexnav_flag_is_set(save, e->flag_id);
         (void)snprintf(line, sizeof(line),
-            "DEXNAV_ITEM=%s\\nDEXNAV_ITEM_MAP_NUM=%u\\n"
-            "DEXNAV_ITEM_X=%d\\nDEXNAV_ITEM_Y=%d\\n"
-            "DEXNAV_ITEM_HIDDEN=%u\\nDEXNAV_ITEM_MAP_ACTIVE=%u\\n"
-            "DEXNAV_ITEM_COLLECTED_FLAG=%d\\n",
+            "DEXNAV_ITEM=%s\nDEXNAV_ITEM_MAP_NUM=%u\n"
+            "DEXNAV_ITEM_X=%d\nDEXNAV_ITEM_Y=%d\n"
+            "DEXNAV_ITEM_HIDDEN=%u\nDEXNAV_ITEM_MAP_ACTIVE=%u\n"
+            "DEXNAV_ITEM_COLLECTED_FLAG=%d\n",
             e->name, (unsigned)e->map_num, e->x, e->y,
             (unsigned)e->hidden,
             (unsigned)(map_group == 0 && map_num == e->map_num),
@@ -630,12 +641,12 @@ static void inspect_dexnav_world(const uint8_t *save) {
         stage_flags = tree[1];
         water_flags = tree[5];
         (void)snprintf(line, sizeof(line),
-            "DEXNAV_BERRY=%s\\nDEXNAV_BERRY_TREE_ID=%u\\n"
-            "DEXNAV_BERRY_ID=%u\\nDEXNAV_BERRY_STAGE=%u\\n"
-            "DEXNAV_BERRY_STOP_GROWTH=%u\\n"
-            "DEXNAV_BERRY_MINUTES_NEXT_STAGE=%u\\n"
-            "DEXNAV_BERRY_YIELD=%u\\nDEXNAV_BERRY_REGROWTH_COUNT=%u\\n"
-            "DEXNAV_BERRY_WATER_FLAGS=0x%02X\\n",
+            "DEXNAV_BERRY=%s\nDEXNAV_BERRY_TREE_ID=%u\n"
+            "DEXNAV_BERRY_ID=%u\nDEXNAV_BERRY_STAGE=%u\n"
+            "DEXNAV_BERRY_STOP_GROWTH=%u\n"
+            "DEXNAV_BERRY_MINUTES_NEXT_STAGE=%u\n"
+            "DEXNAV_BERRY_YIELD=%u\nDEXNAV_BERRY_REGROWTH_COUNT=%u\n"
+            "DEXNAV_BERRY_WATER_FLAGS=0x%02X\n",
             e->name, (unsigned)e->tree_id, (unsigned)tree[0],
             (unsigned)(stage_flags & 0x7Fu),
             (unsigned)(stage_flags >> 7),
@@ -643,7 +654,7 @@ static void inspect_dexnav_world(const uint8_t *save) {
             (unsigned)(water_flags & 0x0Fu), (unsigned)(water_flags >> 4));
         emit(line);
     }
-    emit("DEXNAV_WORLD_READ_STATUS=READ_ONLY_COMPLETE\\n");
+    emit("DEXNAV_WORLD_READ_STATUS=READ_ONLY_COMPLETE\n");
 }
 #endif
 
@@ -697,6 +708,9 @@ static void inspect_saveblock_pointers(uint32_t frame) {
                        (unsigned)(ptr1 - GBA_EWRAM_START)); emit(line);
         validate_saveblock1(ewram, ptr1);
         inspect_party(ewram, ptr1);
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+        inspect_dexnav_world(ewram + (ptr1 - GBA_EWRAM_START));
+#endif
     }
     if (valid2) {
         (void)snprintf(line, sizeof(line), "SAVE2_EWRAM_OFFSET=0x%05X\n",
@@ -976,7 +990,7 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
 #if defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)
     emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_MATCH_WITH_ADJACENT_PLAUSIBLE_RECORD\n");
 #else
-    emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_AND_OPPONENT_MATCH\\n");
+    emit("BATTLE_SCAN_STATUS=UNIQUE_PLAYER_AND_OPPONENT_MATCH\n");
 #endif
 }
 #endif

@@ -771,6 +771,7 @@ static void inspect_live_battle(uint32_t frame, const uint8_t *ewram,
     emit("BATTLE_OPPONENT_STRUCTURE_CHECK=PLAUSIBLE\n");
     emit("BATTLE_PAIR_STATUS=PLAUSIBLE_ADJACENT_RECORD_ONLY\n");
     emit("BATTLE_GLOBALS_VALIDATION=NOT_AVAILABLE_IN_THIS_BUILD\n");
+    emit("BATTLE_PARTY_SLOT_SOURCE=UNIQUE_CANDIDATE_ONLY\\n");
     emit_battle_record_hex("BATTLE_PLAYER_RAW_88_BYTES", found_player);
     emit_battle_record_hex("BATTLE_OPPONENT_RAW_88_BYTES", found_opponent);
 #if defined(MGBA_POKEMON_BATTLE_SCAN_V7) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V8) || defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)

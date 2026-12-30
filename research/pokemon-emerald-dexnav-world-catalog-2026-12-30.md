@@ -544,10 +544,10 @@ El mapa de referencia contiene nueve plantillas de objetos/NPC:
 
 | Índice de plantilla (0-based) | Evento | Coordenadas X,Y | Elevación | Script / dato |
 |---:|---|---:|---:|---|
-| 1 | Calvin, entrenador | 33,14 | 3 | `Route102_EventScript_Calvin`; trainer sight/tree ID 3 |
-| 2 | Rick, entrenador | 25,15 | 3 | `Route102_EventScript_Rick`; ID 2 |
-| 3 | Tiana, entrenadora | 8,7 | 3 | `Route102_EventScript_Tiana`; ID 3 |
-| 8 | Allen, entrenador | 19,4 | 3 | `Route102_EventScript_Allen`; ID 3 |
+| 1 | Calvin, entrenador | 318 (`TRAINER_CALVIN_1`) | 33,14 | 3 | `Route102_EventScript_Calvin`; trainer sight/tree ID 3 |
+| 2 | Rick, entrenador | 615 (`TRAINER_RICK`) | 25,15 | 3 | `Route102_EventScript_Rick`; ID 2 |
+| 3 | Tiana, entrenadora | 603 (`TRAINER_TIANA`) | 8,7 | 3 | `Route102_EventScript_Tiana`; ID 3 |
+| 8 | Allen, entrenador | 333 (`TRAINER_ALLEN`) | 19,4 | 3 | `Route102_EventScript_Allen`; ID 3 |
 | 5 | Objeto visible Potion | 11,15 | 3 | `FLAG_ITEM_ROUTE_102_POTION` |
 | 6–7 | Dos árboles de bayas | 24,2 y 25,2 | 3 | Oran y Pecha |
 | 0 y 4 | NPCs no entrenadores | 18,11 y 37,4 | 3 | Diálogo |
@@ -560,16 +560,15 @@ Los índices de la tabla son posiciones dentro de `object_events`, no IDs global
 
 En el archivo de referencia aparecen estos entrenadores con `trainer_type = TRAINER_TYPE_NORMAL`:
 
-| Entrenador / script | Coordenadas X,Y | Elevación | Nota |
-|---|---:|---:|---|
-| Haley | 31,24 | 3 | Lass; tiene lógica de revancha/Match Call |
-| Ivan | 29,8 | 3 | Fisherman |
-| Gina | 27,15 | 3 | Combate doble con Mia |
-| Mia | 28,15 | 3 | Segundo miembro del mismo combate doble |
-| Winston | 21,25 | 3 | Rich Boy; lógica de revancha/Match Call |
-| Cindy | 11,44 | 3 | Lógica de revancha/Match Call |
-| Billy | 18,67 | 3 | Youngster |
-| Darian | 15,59 | 3 | Fisherman |
+| Entrenador / script | Trainer ID de referencia | Coordenadas X,Y | Elevación | Nota |
+|---|---:|---:|---:|---|
+| Haley | 604 (`TRAINER_HALEY_1`) | 31,24 | 3 | Lass; tiene lógica de revancha/Match Call |
+| Ivan | 337 (`TRAINER_IVAN`) | 29,8 | 3 | Fisherman |
+| Gina y Mia | 483 (`TRAINER_GINA_AND_MIA_1`) | 27,15 y 28,15 | 3 | Dos NPCs del mismo combate doble; no son dos trainer IDs |
+| Winston | 136 (`TRAINER_WINSTON_1`) | 21,25 | 3 | Rich Boy; lógica de revancha/Match Call |
+| Cindy | 114 (`TRAINER_CINDY_1`) | 11,44 | 3 | Lógica de revancha/Match Call |
+| Billy | 319 (`TRAINER_BILLY`) | 18,67 | 3 | Youngster |
+| Darian | 696 (`TRAINER_DARIAN`) | 15,59 | 3 | Fisherman |
 
 La plantilla con gráfico de Bug Catcher en (15,60) está marcada como `TRAINER_TYPE_NONE` y su script es de interacción normal en esta referencia. Esto demuestra que no basta con clasificar por el gráfico/sprite: se debe consultar el tipo de entrenador y el script.
 
@@ -597,6 +596,10 @@ El mapa contiene además diez árboles/parcelas de bayas con IDs separados; no s
 ### Discrepancia con el inventario de la FAQ
 
 La tabla de la sección 4 transcribía tres objetos ocultos de Ruta 104 (Antidote, Heart Scale y Potion), pero el mapa de referencia de `pret/pokeemerald` declara cinco. Los dos registros adicionales son Super Potion (7,6) y Poké Ball (3,9). Se conservan ambos conjuntos como evidencia separada; la tabla de la FAQ no debe considerarse completa para Ruta 104 hasta resolver la discrepancia. Las coordenadas anteriores son tiles del mapa de referencia, no ubicaciones confirmadas en BPES Rev 0.
+
+### IDs simbólicos de entrenadores y flags
+
+Se consultó también `include/constants/opponents.h` de la misma referencia. Los valores numéricos de trainer ID para Ruta 102 y Ruta 104 se incorporaron a las tablas anteriores. Son IDs de oponente de `pret/pokeemerald`, no números de flag de guardado ni IDs confirmados para BPES Rev 0. Para calcular/leer flags de derrota hay que resolver la constante base `TRAINER_FLAGS_START` y verificar el comportamiento de la ROM objetivo; no sumar ni asumir valores en el lector sin esa comprobación.
 
 ### Consecuencia para el lector DexNav
 

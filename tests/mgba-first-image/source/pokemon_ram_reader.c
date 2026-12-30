@@ -386,8 +386,7 @@ static void validate_saveblock2(const uint8_t *ewram, uint32_t address) {
 #define PARTY_BOX_DATA_OFFSET 0x20u
 #define PARTY_SUBSTRUCTURE_SIZE 12u
 
-static uint32_t s_last_party_hash;
-static int s_have_party_hash;
+static uint32_t s_last_party_hash;static int s_have_party_hash;
 
 static void decode_party_record(const uint8_t *record, unsigned slot) {
     static const char *orders[24] = {
@@ -654,7 +653,7 @@ static void inspect_dexnav_world(const uint8_t *save) {
         }
         offset = SAVE1_BERRY_TREES_OFFSET +
                  (uint32_t)e->tree_id * BERRY_TREE_RECORD_SIZE;
-        if (offset + BERRY_TREE_RECORD_SIZE > 0x1A9Cu - SAVE1_BERRY_TREES_OFFSET) {
+        if (offset + BERRY_TREE_RECORD_SIZE > 0x1A9Cu) {
             emit("DEXNAV_BERRY_RECORD_CHECK=OUT_OF_SAVE_BLOCK_RANGE\n");
             continue;
         }
@@ -717,8 +716,7 @@ static void inspect_saveblock_pointers(uint32_t frame) {
 
     (void)snprintf(line, sizeof(line), "SAVE_POINTER_SAMPLE_FRAME=%u\n",
                    (unsigned)frame); emit(line);
-    emit_hex32("G_SAVE_BLOCK1_PTR_SLOT", IWRAM_SAVE1_PTR_SLOT);
-    emit_hex32("G_SAVE_BLOCK1_PTR", ptr1);
+    emit_hex32("G_SAVE_BLOCK1_PTR_SLOT", IWRAM_SAVE1_PTR_SLOT);    emit_hex32("G_SAVE_BLOCK1_PTR", ptr1);
     emit_hex32("G_SAVE_BLOCK2_PTR_SLOT", IWRAM_SAVE2_PTR_SLOT);
     emit_hex32("G_SAVE_BLOCK2_PTR", ptr2);
     emit_hex32("G_POKEMON_STORAGE_PTR_SLOT", IWRAM_STORAGE_PTR_SLOT);
@@ -1036,7 +1034,7 @@ void pokemon_ram_reader_sample(uint32_t frame) {
         size_t iwram_size = 0;
         const uint8_t *iwram = (const uint8_t *)s_core->getMemoryBlock(
             s_core, s_iwram.id, &iwram_size);
-        if (ewram && iwram_size == 0x8000u && ewram_size == 0x40000u) {
+        if (ewram && iwram && iwram_size == 0x8000u && ewram_size == 0x40000u) {
             uint32_t ptr1 = read_le32(iwram +
                 (IWRAM_SAVE1_PTR_SLOT - GBA_IWRAM_START));
             if (pointer_has_range(ptr1, SAVE1_SIZE))

@@ -1,0 +1,92 @@
+Auditoría BPES Rev0 y lector RAM V11 — mGBA-to-PS3
+
+30 de diciembre de 2026 · mgba_ps3_bpes_rev0_ram_audit_v1_20261230 · Sin cambios en el repositorio ni en partidas
+
+Conclusiones
+
+1. Las direcciones de RAM están resueltas. pokebot-gen3 reconoce tu ROM española por el mismo SHA1 y solo cambia para ella direcciones que están en ROM, textos y algún dato ajeno a esta auditoría. gMain, gObjectEvents y los globales de equipo y combate usan las direcciones inglesas. Tus registros confirman en consola gBattleMons y gSaveBlock1Ptr.
+2. El equipo se lee de una copia vieja. El lector usa SaveBlock1.playerParty, que el juego actualiza al guardar, no en cada cambio.
+3. El combate no detecta muchas especies de Hoenn. Descarta índices internos mayores que 386 y llegan a 411.
+4. Hay falsos positivos de combate en tus registros. El mismo rival sigue apareciendo al cambiar de mapa.
+5. El lector puede causar tirones: mediana de 5,7 ms y máximo de 34 ms por muestra en V10.
+
+Direcciones para BPES Rev0
+
+Nombres y tamaños según los símbolos de pokeemerald. La condición de la edición española sale del parche de idioma de pokebot.
+
+| Símbolo | Dirección | Estado |
+| gSaveBlock1Ptr | 0x03005D8C | Confirmado en PS3: 533 lecturas entre 0x02025A00 y 0x02025A7C, el rango esperado |
+| gSaveBlock2Ptr, gPokemonStoragePtr | 0x03005D90, 0x03005D94 | Plausible en PS3 |
+| gBattleMons | 0x02024084 | Confirmado en PS3: las coincidencias caen en el desplazamiento 0x24084 |
+| gMain | 0x030022C0 | Fuente externa; falta probar |
+| gObjectEvents | 0x02037350 (16 × 0x24) | Fuente externa; falta probar |
+| gPlayerAvatar, gMapHeader | 0x02037590, 0x02037318 | Fuente externa; falta probar |
+| gPlayerPartyCount, gPlayerParty | 0x020244E9, 0x020244EC | Fuente externa; falta probar |
+| gEnemyParty | 0x02024744 | Fuente externa; falta probar |
+| gBattleTypeFlags | 0x02022FEC | Fuente externa; falta probar |
+| gBattlersCount, gBattlerPartyIndexes | 0x0202406C, 0x0202406E | Fuente externa; falta probar |
+| gBattleOutcome | 0x0202433A | Fuente externa; falta probar |
+
+Campos necesarios
+
+| Estructura | Campo y desplazamiento |
+| gMain | callback2 +0x004; vblankCounter1 +0x020; inBattle +0x439, máscara 0x02 |
+| ObjectEvent | active byte 0, bit 0; invisible byte 1, bit 5; offScreen byte 1, bit 6; isPlayer byte 2, bit 0; localId +0x08; mapNum +0x09; mapGroup +0x0A; currentCoords +0x10 |
+| SaveBlock1 | posición +0x00; mapa +0x04; equipo +0x234/+0x238; flags +0x1270; bayas +0x169C |
+
+Las coordenadas de ObjectEvent llevan un margen de 7 casillas respecto de SaveBlock1.
+
+Lo que el lector hace bien
+
+- Valida SHA1, tamaño, revisión y rangos antes de leer, y no escribe en la memoria emulada.
+- Las lecturas little-endian son correctas en la PS3, que es big-endian.
+- El descifrado y la suma de verificación del equipo, y los campos de nivel, estado y PS, son correctos.
+- Los desplazamientos de Pokédex, flags y bayas coinciden con pokeemerald.
+- La tabla de Rutas 102 y 104 coincide con los mapas: entrenadores, objetos, ocultos y árboles. Gina y Mia son un solo entrenador (483) con dos objetos.
+
+Errores encontrados
+
+Archivo: pokemon_ram_reader.c en 2ec74a5.
+
+| Prioridad | Problema y evidencia | Corrección propuesta |
+| 1 | inspect_party e inspect_live_battle usan el equipo del guardado. SavePlayerParty solo se ejecuta en momentos como guardar o la Union Room. PS, nivel o capturas recientes pueden faltar | Leer gPlayerPartyCount y gPlayerParty |
+| 2 | battle_mon_plausible exige especie ≤ 386. Se pierden índices 387–411, por ejemplo Bagon (395), Beldum (398) y Rayquaza (406) | Límite 411 para especie; 386 solo para la Pokédex |
+| 3 | Datos de combate terminado. En V10 un rival con 6 PS persiste desde el cuadro 9000 hasta el 18600 por los mapas 4, 19 y 11 como SAME_OPPONENT_CONTINUES | Informar combate solo si inBattle está activo |
+| 4 | En combate doble hay dos pares válidos (0–1 y 2–3), así que daría AMBIGUOUS | Quitar el escaneo; usar gBattlersCount y los índices 0 a 3 |
+| 5 | Muestra cada 600 cuadros en el hilo de emulación, con una escritura a disco por línea. El core ya usa unos 12 ms de 16,7 | Acumular el texto y escribir una vez; registrar solo cambios |
+| 6 | El escaneo recorre los 256 KiB de EWRAM | Desaparece al usar direcciones fijas |
+| 7 | El estado anterior (s_have_party_hash, rival, deltas) no se reinicia al cargar otra ROM | Reiniciarlo en pokemon_ram_reader_init |
+
+El punto 4 sale de leer el código; no lo reproduje.
+
+DexNav: cómo combinar las fuentes
+
+| Estado a mostrar | Regla |
+| NPC cargado | ObjectEvent activo con mapGroup, mapNum y localId del catálogo |
+| NPC visible | Además, sin invisible ni offScreen |
+| Entrenador derrotado | Flag 0x500 + ID |
+| Objeto recogido | Su flag activo |
+| Objeto oculto pendiente | Entrada del catálogo con flag apagado; no aparece en gObjectEvents |
+
+Que un NPC no esté en gObjectEvents no prueba que no exista: el juego solo carga los cercanos a la cámara. El catálogo debe aportar localId, que la tabla actual no tiene.
+
+Pruebas de solo lectura
+
+Hacé primero una copia del .sav y no guardes durante la prueba.
+
+| Paso | Acción | Resultado que confirma |
+| 1 | Caminar por una ruta | 0x030022C4 vale 0x08085E71 (CB2_Overworld español) |
+| 2 | Comparar dos muestras separadas 600 cuadros | vblankCounter1 avanza cerca de 600 |
+| 3 | Entrar y salir de un combate | inBattle pasa de 0 a 1 y vuelve a 0; en la fase principal callback2 es 0x08038421 |
+| 4 | Caminar y buscar el objeto con isPlayer | Coordenadas − 7 iguales a la posición de SaveBlock1 |
+| 5 | Recibir daño sin guardar | Cambian los PS en gPlayerParty; la copia del guardado no |
+| 6 | Combate con un Bagon u otra especie alta | Se informa la especie |
+| 7 | Combate doble de Gina y Mia, si sigue pendiente | gBattlersCount = 4 |
+
+Los pasos 1 a 4 validan las direcciones que faltan. Si alguno falla, no uses la dirección y registrá los bytes obtenidos.
+
+Límites
+
+- No tuve la ROM; la identidad de direcciones se apoya en pokebot-gen3 y en tus registros.
+- Los datos de mapas vienen de la versión inglesa de pokeemerald.
+- No revisé registros de una ejecución V11 ni compilé cambios.

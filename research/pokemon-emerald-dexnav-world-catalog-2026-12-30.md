@@ -669,3 +669,117 @@ Ejemplos calculados:
 - Rick, flag de entrenador `0x767`: byte `0x135C`, bit 7.
 
 Estos son desplazamientos relativos al SaveBlock1 dinámico, no direcciones EWRAM absolutas. Se deben aplicar únicamente después de resolver el puntero actual de SaveBlock1 y verificar que la estructura/constantes coinciden con BPES Rev 0. El lector PS3 debe leer bytes y aplicar la máscara explícitamente, sin casts de estructuras ni asumir endianess del host.
+
+
+---
+
+## 13. Especificación de lectura V10: equipo, flags y árboles de bayas
+
+**Actualización técnica: 2026-12-30.** Se amplió la inspección de las estructuras de referencia para definir una prueba integral de lectura. Esta sección es una especificación; todavía no introduce código ni un PKG.
+
+### A. Equipo completo: seis espacios
+
+En `SaveBlock1`, `playerPartyCount` está en `+0x234` y el array `playerParty[PARTY_SIZE]` comienza en `+0x238`. La prueba debe leer como máximo seis registros, pero interpretar el contador como límite lógico:
+
+- Validar `partyCount <= 6`.
+- Para los índices menores que `partyCount`, validar cada Pokémon con species, checksum y datos coherentes antes de mostrarlo.
+- Para índices iguales o mayores que `partyCount`, informar espacio vacío; no decodificar residuos como Pokémon.
+- Si un registro activo falla su checksum, marcarlo como inválido/inestable, no inventar especie o nivel.
+- Mantener la decodificación little-endian explícita.
+
+Esto evita el error de leer los seis slots sin distinguir los que están fuera del equipo actual.
+
+### B. Flags de objetos y entrenadores
+
+Los flags normales están en `SaveBlock1 + 0x1270`. La fórmula de referencia es:
+
+```c
+byteOffset = 0x1270 + (flagId / 8);
+mask       = 1u << (flagId & 7);
+set        = (saveBlock1[byteOffset] & mask) != 0;
+```
+
+Offsets relativos ya calculados para las zonas iniciales:
+
+| Zona | Evento | Flag ID | Byte SaveBlock1 | Bit |
+|---|---|---:|---:|---:|
+| Ruta 102 | Potion visible | 0x3E8 | 0x12ED | 0 |
+| Ruta 104 | PP Up visible | 0x3EA | 0x12ED | 2 |
+| Ruta 104 | Poké Ball visible | 0x421 | 0x12F4 | 1 |
+| Ruta 104 | X Accuracy visible | 0x45B | 0x12FB | 3 |
+| Ruta 104 | Potion visible | 0x46F | 0x12FD | 7 |
+| Ruta 104 | Super Potion oculta | 0x220 | 0x12B4 | 0 |
+| Ruta 104 | Poké Ball oculta | 0x232 | 0x12B6 | 2 |
+| Ruta 104 | Potion oculta | 0x219 | 0x12B3 | 1 |
+| Ruta 104 | Antidote oculto | 0x249 | 0x12B9 | 1 |
+| Ruta 104 | Heart Scale oculta | 0x24C | 0x12B9 | 4 |
+
+Para entrenadores, se aplican los IDs y offsets de la sección 12. El flag indica si el juego registra al entrenador como derrotado; no indica por sí solo si el NPC está actualmente cargado en el mapa o si puede iniciar un combate de revancha. Esos estados deben mantenerse separados.
+
+### C. Árboles de bayas
+
+En la referencia, `SaveBlock1.berryTrees` comienza en `+0x169C`, contiene 128 registros y cada `struct BerryTree` ocupa seis bytes:
+
+| Offset del registro | Campo |
+|---:|---|
+| +0 | Berry ID |
+| +1 | Stage (7 bits) y stopGrowth (1 bit) |
+| +2 | minutesUntilNextStage (u16 little-endian) |
+| +4 | berryYield |
+| +5 | regrowthCount (4 bits) y cuatro bits de riego |
+
+IDs de árboles/parcelas de las rutas analizadas:
+
+| Zona | ID de árbol | Constante |
+|---|---:|---|
+| Ruta 102 | 1 | `BERRY_TREE_ROUTE_102_PECHA` |
+| Ruta 102 | 2 | `BERRY_TREE_ROUTE_102_ORAN` |
+| Ruta 104 | 3 | `BERRY_TREE_ROUTE_104_SOIL_1` |
+| Ruta 104 | 4 | `BERRY_TREE_ROUTE_104_ORAN_1` |
+| Ruta 104 | 8 | `BERRY_TREE_ROUTE_104_CHERI_1` |
+| Ruta 104 | 9 | `BERRY_TREE_ROUTE_104_SOIL_2` |
+| Ruta 104 | 10 | `BERRY_TREE_ROUTE_104_LEPPA` |
+| Ruta 104 | 11 | `BERRY_TREE_ROUTE_104_ORAN_2` |
+| Ruta 104 | 12 | `BERRY_TREE_ROUTE_104_SOIL_3` |
+| Ruta 104 | 13 | `BERRY_TREE_ROUTE_104_PECHA` |
+| Ruta 104 | 75 | `BERRY_TREE_ROUTE_104_SOIL_4` |
+| Ruta 104 | 76 | `BERRY_TREE_ROUTE_104_CHERI_2` |
+
+Los IDs de árbol son índices del array, no flags. Las constantes `SOIL` identifican parcelas y no implican que exista una baya plantada. El estado debe derivarse del contenido del registro: Berry ID, stage, tiempo y demás campos; no inferirlo del nombre de la constante.
+
+**Cálculo de dirección relativa:** para treeId `n`, el registro empieza en `SaveBlock1 + 0x169C + 6*n`. Por ejemplo, Ruta 102 Pecha (ID 1) empieza en `+0x16A2`; Ruta 104 Oran 1 (ID 4), en `+0x16B4`; Ruta 104 Cheri 2 (ID 76), en `+0x187C`.
+
+### D. Estados que puede presentar el DexNav
+
+No mezclar los estados del juego con los marcadores propios de la interfaz:
+
+- **Entrenador — Disponible:** plantilla presente y activa en el mapa, flag de derrota apagado y condiciones de historia satisfechas.
+- **Entrenador — Derrotado:** flag de derrota encendido. Si admite revancha, mostrarla como condición separada; no etiquetarlo simplemente como disponible.
+- **Objeto — Disponible:** evento válido para el mapa actual y flag de recogida apagado.
+- **Objeto — Recogido:** flag de recogida encendido.
+- **Objeto — Encontrado:** descubrimiento registrado por la función de búsqueda del DexNav. Si el juego no guarda este estado, será un marcador local propio de la interfaz y no una modificación del guardado.
+- **Baya — Parcela vacía / plantada / creciendo / lista / marchita:** derivar del registro real de BerryTree y sus campos; validar transiciones antes de asignar nombres definitivos.
+
+La mera presencia en el catálogo no demuestra que un evento esté activo ahora. Se deben comprobar mapa actual, flags, condiciones de historia y estado de la entidad.
+
+### E. Límites y criterios de aceptación de V10
+
+1. Reutilizar la base FAST+GPU; no cambiar el renderizador ni la ruta de audio.
+2. Ejecutar la lectura en el hilo de emulación después de `core->runFrame()`.
+3. Leer una copia acotada de SaveBlock1 y decodificarla fuera del acceso directo al core, si el diseño actual lo permite.
+4. No escribir RAM, SaveBlock1, SaveBlock2 ni el archivo de guardado.
+5. No cambiar el formato ni la ubicación del guardado nativo.
+6. Validar seis slots, flags de Ruta 102/104 y registros de bayas con muestras repetidas.
+7. Registrar cada prueba en un archivo con nombre único, versión, objetivo y Run ID; no reutilizar nombres de logs anteriores.
+8. Comparar FPS/CORE/DRAW con V9 para detectar cualquier impacto de la lectura.
+
+**Bloqueo antes de generar V10:** los offsets anteriores proceden de `pret/pokeemerald`. La ROM objetivo es BPES Rev 0 (SHA1 `FE1558A3DCB0360AB558969E09B690888B846DD9`). Antes de usar los offsets como definitivos, hay que contrastar las estructuras y constantes contra esa revisión concreta. Hasta entonces, la implementación debe quedar en modo de investigación o lectura protegida, no activar etiquetas de usuario como si ya estuvieran verificadas.
+
+### Fuentes técnicas añadidas
+
+- `pret/pokeemerald/include/global.h` — offsets de SaveBlock1 y array berryTrees.
+- `pret/pokeemerald/include/global.berry.h` — estructura BerryTree.
+- `pret/pokeemerald/include/constants/berry.h` — índices de árboles.
+- `pret/pokeemerald/include/constants/flags.h` — flags de items y objetos ocultos.
+- `pret/pokeemerald/src/event_data.c` — lectura de flags.
+- `pret/pokeemerald/src/berry.c` — acceso a registros de árboles de bayas.

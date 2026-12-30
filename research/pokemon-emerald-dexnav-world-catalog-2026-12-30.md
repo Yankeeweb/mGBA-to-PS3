@@ -1,0 +1,460 @@
+# Pokémon Esmeralda — catálogo de mapas, entrenadores y objetos para DexNav
+
+**Documento de investigación:** 2026-12-30  
+**Proyecto:** `Yankeeweb/mGBA-to-PS3`  
+**Estado:** inventario preliminar basado en guías públicas; pendiente de verificación contra los datos de la ROM española BPES Rev 0.  
+**Propósito:** servir como fuente de referencia para diseñar el lector de mundo/DexNav. No es todavía una tabla de eventos lista para leer directamente desde RAM.
+
+---
+
+## 1. Alcance y reglas de fiabilidad
+
+Este documento reúne:
+- El índice de mapas y zonas de Hoenn.
+- Las ubicaciones de objetos ocultos descritas por la FAQ de Itemfinder de GameFAQs.
+- Los ejemplos de entrenadores, objetos visibles y progresión descritos por Guías Nintendo.
+- La lógica técnica de flags de entrenadores y objetos ocultos documentada por el proyecto de descompilación `pret/pokeemerald`.
+
+**Importante:** las guías describen el juego desde la perspectiva del jugador; no proporcionan necesariamente coordenadas de tiles, IDs de mapa internos, IDs de entrenador ni números de flag. Esos campos se deben extraer del código/datos de Esmeralda y validar contra la ROM BPES española. No inventar ni deducir IDs a partir del orden de una guía.
+
+### Etiquetas de evidencia
+
+- **GUÍA:** ubicación o descripción escrita en una guía.
+- **CÓDIGO:** comportamiento respaldado por la implementación de `pokeemerald`.
+- **PENDIENTE-ROM:** requiere contrastar con mapas/scripts/flags de la ROM concreta.
+- **NO LISTADO:** la FAQ consultada declara expresamente que no hay objetos ocultos en esa zona. No significa que no existan objetos visibles, NPCs o regalos.
+
+---
+
+## 2. Fuentes principales
+
+### Guías y recorridos
+
+1. [Guías Nintendo — Pokémon Edición Esmeralda, índice de zonas](https://www.guiasnintendo.com/1_GAMEBOY_ADVANCE/Pokemon_Esmeralda/pok_esmeralda_SP/zonas.html)  
+   Índice alfabético de zonas y rutas. Incluye rutas 101–134 y lugares interiores.
+
+2. [Guías Nintendo — Primera medalla / recorrido inicial](https://www.guiasnintendo.com/1_GAMEBOY_ADVANCE/Pokemon_Esmeralda/pok_esmeralda_SP/paso3.html)  
+   Describe Ruta 102, Ciudad Petalia, Ruta 104, Bosque Petalia y Ciudad Férrica. Ejemplos: entrenadores en Ruta 102; Poké Ball en un sector elevado de Ruta 104; recluta del Equipo Aqua en Bosque Petalia; NPC que entrega una MT; dos entrenadores y combate doble de gemelas en la parte superior de Ruta 104.
+
+3. [GameFAQs — Itemfinder FAQ, Liquefy (versión C, 22-11-2014)](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/53176)  
+   La FAQ declara un total de **109 objetos ocultos** y los enumera por ubicación. Explica el funcionamiento del Buscaobjetos y ofrece descripciones espaciales. Es la fuente principal de este inventario de objetos ocultos.
+
+4. [GameFAQs — Itemfinder Guide, Pidgeotto](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/27793)  
+   Recorrido alternativo con descripciones adicionales de objetos ocultos, por ejemplo en Bosque Petalia y Ruta 104.
+
+5. [GameFAQs — Guide and Walkthrough, Paradisio](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/22455)  
+   Incluye secciones de entrenadores y sus equipos por zona. Útil como fuente secundaria para completar nombres, clases y equipos; requiere cotejo con el juego.
+
+6. [GameFAQs — Items Guide, RAMS](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/22721)  
+   Índice general de objetos y ubicaciones. No debe confundirse con un inventario exclusivo de objetos ocultos.
+
+7. [GameFAQs — Harvest Guide, Califer](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/57830)  
+   Recorrido por zonas con objetos visibles, ocultos, regalos y bayas. Útil para contrastar categorías.
+
+### Referencias técnicas
+
+8. [pret/pokeemerald — item_use.c: ItemfinderCheckForHiddenItems](https://github.com/pret/pokeemerald/blob/master/src/item_use.c)  
+   El Buscaobjetos recorre los eventos de fondo del mapa, filtra los eventos de tipo objeto oculto y comprueba el flag de recogida. También limita la detección a un área alrededor del jugador.
+
+9. [pret/pokeemerald — macros de mapas y objetos ocultos](https://github.com/pret/pokeemerald/blob/master/asm/macros/map.inc)  
+   La macro `bg_hidden_item_event` declara coordenadas, objeto y flag. El flag se almacena relativo a `FLAG_HIDDEN_ITEMS_START`.
+
+10. [pret/pokeemerald — trainer_battle.inc](https://github.com/pret/pokeemerald/blob/master/data/scripts/trainer_battle.inc) y [event.inc](https://github.com/pret/pokeemerald/blob/master/asm/macros/event.inc)  
+    Los scripts comprueban el flag del entrenador y distinguen el comportamiento previo y posterior a la derrota.
+
+11. [pret/pokeemerald — battle_setup.c](https://github.com/pret/pokeemerald/blob/master/src/battle_setup.c)  
+    Expone las funciones de consulta y modificación de flags de entrenadores. En el juego normal, el flag se asocia al ID del entrenador más la base `TRAINER_FLAGS_START`.
+
+---
+
+## 3. Índice maestro de mapas
+
+El índice de Guías Nintendo enumera las siguientes rutas y zonas. Esta lista sirve para organizar la base de datos; **no implica que cada zona tenga entrenadores u objetos ocultos**.
+
+### Rutas
+
+- Ruta 101
+- Ruta 102
+- Ruta 103
+- Ruta 104
+- Ruta 105
+- Ruta 106
+- Ruta 107
+- Ruta 108
+- Ruta 109
+- Ruta 110
+- Ruta 111
+- Ruta 112
+- Ruta 113
+- Ruta 114
+- Ruta 115
+- Ruta 116
+- Ruta 117
+- Ruta 118
+- Ruta 119
+- Ruta 120
+- Ruta 121
+- Ruta 122
+- Ruta 123
+- Ruta 124
+- Ruta 125
+- Ruta 126
+- Ruta 127
+- Ruta 128
+- Ruta 129
+- Ruta 130
+- Ruta 131
+- Ruta 132
+- Ruta 133
+- Ruta 134
+
+### Ciudades y pueblos
+
+- Villa Raíz
+- Pueblo Escaso
+- Ciudad Petalia
+- Ciudad Férrica
+- Pueblo Azuliza
+- Ciudad Portual
+- Ciudad Malvalona
+- Pueblo Verdegal
+- Pueblo Lavacalda
+- Pueblo Pardal
+- Ciudad Arborada
+- Ciudad Calagua
+- Ciudad Algaria
+- Pueblo Oromar
+- Ciudad Colosalia
+- Arrecípolis
+
+### Otras zonas e interiores
+
+- Bosque Petalia
+- Cueva Granito
+- Túnel Fervergal
+- Cueva Insular
+- Nao Abandonada
+- Malvalanova (Generador)
+- Instituto Meteorológico
+- Cascada Meteoro
+- Monte Cenizo
+- Senda Ígnea
+- Desfiladero
+- Ruinas Desierto
+- Torre Espejismo
+- Gruta Desértica
+- Cueva Cambiante
+- Cueva Cardumen
+- Monte Pírico
+- Guarida Magma
+- Guarida Aqua
+- Zona Safari
+- Cueva Taller
+- Caverna Abisal
+- Tumba Antigua
+- Cámara Sellada
+- Pilar Celeste
+- Calle Victoria
+- Cueva Marina
+- Cueva Terrena
+- Isla Espejismo
+- Frente de Batalla
+- S.S. Marea
+- Casa Treta
+
+> Los nombres anteriores siguen el índice de Guías Nintendo; pueden diferir de nombres internos de mapas o de la localización exacta de la ROM española. La lista debe convertirse después a pares internos `mapGroup/mapNum`.
+
+---
+
+## 4. Inventario de objetos ocultos por zona
+
+Fuente principal: FAQ de Liquefy. Se conservan los nombres de objeto en inglés cuando así aparecen en la FAQ; la localización española se añadirá después de verificar los nombres de la ROM BPES. Las descripciones son referencias espaciales humanas, **no coordenadas de tile**.
+
+| Zona | Objeto oculto | Descripción de la guía | Evidencia / estado |
+|---|---|---|---|
+| Villa Raíz | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 101 | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Pueblo Escaso | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 103, primer sector | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 102 | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ciudad Petalia | Rare Candy | Sector sur, cerca de la esquina sudeste del agua; requiere Surf. | GUÍA / PENDIENTE-ROM |
+| Ruta 104, primer sector | Antidote | Esquina de la zona de arena, al oeste del niño corredor. | GUÍA / PENDIENTE-ROM |
+| Ruta 104, primer sector | Heart Scale | Centro de la arena, entre el niño corredor y dos hombres que miran al mar. | GUÍA / PENDIENTE-ROM |
+| Ruta 104, primer sector | Potion | Esquina noroeste de la arena. | GUÍA / PENDIENTE-ROM |
+| Bosque Petalia | Poké Ball | Sector oeste, al sur de Bug Catcher James, hueco en una esquina de los parches de hierba. | GUÍA / PENDIENTE-ROM |
+| Bosque Petalia | TinyMushroom | Sector norte, final de un camino sin salida. | GUÍA / PENDIENTE-ROM |
+| Bosque Petalia | TinyMushroom | Sector este, hueco al sudoeste de un área de hierba. | GUÍA / PENDIENTE-ROM |
+| Bosque Petalia | Potion | Cerca de la esquina sudeste, hueco entre parches de hierba. | GUÍA / PENDIENTE-ROM |
+| Ruta 104, segundo sector | Poké Ball | Detrás de Pretty Petal Flower Shop, hueco sudoeste entre parches de hierba. | GUÍA / PENDIENTE-ROM |
+| Ruta 104, segundo sector | Super Potion | Detrás de Pretty Petal Flower Shop, hueco hacia el nordeste entre parches de hierba. | GUÍA / PENDIENTE-ROM |
+| Ciudad Férrica | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 116 | Super Potion | Zona central elevada, al final de un camino sin salida; acceso con Cut. | GUÍA / PENDIENTE-ROM |
+| Ruta 116 | BlackGlasses | Cerca de la esquina sudeste, inmediatamente al norte del árbol de la derecha. | GUÍA / PENDIENTE-ROM |
+| Túnel Fervergal | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Pueblo Azuliza | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 106 | Heart Scale | Esquina sudeste de la arena, al sudeste de Fisherman Ned. | GUÍA / PENDIENTE-ROM |
+| Ruta 106 | Stardust | Zona central, al nordeste de Fisherman Elliot, en una roca aislada. | GUÍA / PENDIENTE-ROM |
+| Ruta 106 | Poké Ball | Zona central, esquina de arena al noroeste de Fisherman Elliot. | GUÍA / PENDIENTE-ROM |
+| Cueva Granito | Everstone | Segundo subsuelo, zona central, sobre área rectangular elevada. | GUÍA / PENDIENTE-ROM |
+| Cueva Granito | Everstone | Segundo subsuelo, sala nordeste; acceso con Mach Bike. | GUÍA / PENDIENTE-ROM |
+| Ruta 109 | Revive | Zona central de arena, al oeste del desembarco del barco de Mr. Briney. | GUÍA / PENDIENTE-ROM |
+| Ruta 109 | Ether | Zona central de arena, al sudeste del Tuber que entrega Soft Sand. | GUÍA / PENDIENTE-ROM |
+| Ruta 109 | Heart Scale | Cerca de la esquina nordeste, inmediatamente al norte del anciano. | GUÍA / PENDIENTE-ROM |
+| Ruta 109 | Heart Scale | Sector oeste, al sur de Sailor Edmond, bajo la sombra de una sombrilla verde. | GUÍA / PENDIENTE-ROM |
+| Ruta 109 | Great Ball | Sector oeste, al sur de Seashore House, dentro de una balsa azul. | GUÍA / PENDIENTE-ROM |
+| Ruta 109 | Heart Scale | Cerca de la esquina sudoeste, en el banco de arena con la pareja joven, delante de Mel. | GUÍA / PENDIENTE-ROM |
+| Ciudad Portual | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 110 | Full Heal | Sector este, al nordeste de Youngster Timmy, al norte del cartel, hueco entre hierbas. | GUÍA / PENDIENTE-ROM |
+| Ruta 110 | Great Ball | Sector este, al norte del lugar del combate con el rival y al sur del cartel. | GUÍA / PENDIENTE-ROM |
+| Ruta 110 | Revive | Sector este, al norte del lugar del combate con el rival y al este del cartel. | GUÍA / PENDIENTE-ROM |
+| Ruta 110 | Poké Ball | Sector oeste, al noroeste del Ether, hueco entre hierbas. | GUÍA / PENDIENTE-ROM |
+| Ruta 103, segundo sector | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ciudad Malvalona | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 117 | Repel | Esquina sudoeste. | GUÍA / PENDIENTE-ROM |
+| Pueblo Verdegal | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 105 | Big Pearl | Sector oeste, entre Ruin Maniac Andres y Bird Keeper Josue, junto a cuatro árboles. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Ruta 105 | Heart Scale | Cerca de la esquina sudoeste, en el banco de arena de dos casillas. | GUÍA / PENDIENTE-ROM |
+| Cueva Insular | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 107 | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 108 | Rare Candy | Sector sur, frente a la Nao Abandonada, al sudeste de Swimmer Tara, en una roca cerca de agua poco profunda. | GUÍA / PENDIENTE-ROM |
+| Nao Abandonada | Room 1 Key | Room 3, cerca de la esquina nordeste. | GUÍA / PENDIENTE-ROM |
+| Nao Abandonada | Room 4 Key | Room 1, sector oeste. | GUÍA / PENDIENTE-ROM |
+| Nao Abandonada | Room 6 Key | Room 4, esquina noroeste. | GUÍA / PENDIENTE-ROM |
+| Nao Abandonada | Room 2 Key | Room 5, cerca del sector sur. | GUÍA / PENDIENTE-ROM |
+| Malvalanova | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 118 | Heart Scale | Esquina sudoeste, roca al oeste de Fisherman Wade. | GUÍA / PENDIENTE-ROM |
+| Ruta 118 | Iron | Sector este del agua, esquina de arena, dentro de una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 119 | Full Heal | Sector sur, al norte de Bug Maniac Taylor, hueco entre hierba alta. | GUÍA / PENDIENTE-ROM |
+| Ruta 119 | Calcium | Zona central accesible con Acro Bike, a la izquierda de una cascada, en una flor. | GUÍA / PENDIENTE-ROM |
+| Ruta 119 | Ultra Ball | Sector este, zona accesible con Surf, hueco rodeado de hierba alta. | GUÍA / PENDIENTE-ROM |
+| Ruta 119 | Max Ether | Sector norte, al pie de una cascada, a la derecha. | GUÍA / PENDIENTE-ROM |
+| Instituto Meteorológico | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ciudad Arborada | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 120 | Rare Candy | Esquina noroeste; acceso con Cut. | GUÍA / PENDIENTE-ROM |
+| Ruta 120 | Revive | Cerca de la esquina nordeste, al noroeste de Bird Keeper Robert, hueco en hierba alta. | GUÍA / PENDIENTE-ROM |
+| Ruta 120 | Zinc | Zona central, al sudoeste de Cooltrainer Jennifer, final de camino sin salida en hierba alta. | GUÍA / PENDIENTE-ROM |
+| Ruta 120 | Rare Candy | Esquina sudoeste; acceso con Surf. | GUÍA / PENDIENTE-ROM |
+| Cueva Taller | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Tumba Antigua | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 121 | HP Up | Sector sur, al este de Hex Maniac Tammy, final de camino sin salida. | GUÍA / PENDIENTE-ROM |
+| Ruta 121 | Nugget | Sector norte, junto a dos flores; zona accesible con Cut. | GUÍA / PENDIENTE-ROM |
+| Ruta 121 | Full Heal | Cerca de la esquina nordeste, al final de un camino sin salida. | GUÍA / PENDIENTE-ROM |
+| Ruta 121 | Max Revive | Extremo este, entre Cooltrainer Marcel y Cooltrainer Cristin, hueco entre hierbas. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Zona Safari, primer sector | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ciudad Calagua | PP Up | Cerca de la esquina nordeste, en roca aislada sobre arena poco profunda. | GUÍA / PENDIENTE-ROM |
+| Ciudad Calagua | Poké Ball | Cerca de la esquina sudeste, en una roca al nordeste del faro (la FAQ marca la referencia con duda). | GUÍA / PENDIENTE-ROM |
+| Ciudad Calagua | Heart Scale | Sector sur, en la arena, roca aislada más occidental. | GUÍA / PENDIENTE-ROM |
+| Ruta 122 | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Monte Pírico | Max Ether | Exterior, aproximadamente a mitad de camino hacia la cima, final de camino sin salida, marcador de piedra amarillento. | GUÍA / PENDIENTE-ROM |
+| Monte Pírico | Ultra Ball | Exterior, esquina noroeste, final de camino largo sin salida, marcador de piedra amarillento. | GUÍA / PENDIENTE-ROM |
+| Monte Pírico | Zinc | Cima, esquina sudoeste, marcador de piedra amarillento más al sudoeste. | GUÍA / PENDIENTE-ROM |
+| Monte Pírico | Rare Candy | Cima, cerca de la esquina nordeste, final de camino corto sin salida, parche de hierba. | GUÍA / PENDIENTE-ROM |
+| Ruta 123 | PP Up | Extremo este, a la derecha de Ninja Boy Jonas y Parasol Lady Kayley. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Ruta 123 | Rare Candy | Esquina sudeste. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Ruta 123 | Hyper Potion | Sector sur, al este de Hex Maniac Kindra y Collector Ed, dentro de una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 123 | Super Repel | Sector norte, al oeste del huerto de bayas, hueco entre parches de hierba. | GUÍA / PENDIENTE-ROM |
+| Ruta 123 | Revive | Esquina noroeste, detrás de los huertos de bayas. | GUÍA / PENDIENTE-ROM |
+| Guarida Magma | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Guarida Aqua | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 124 | Heart Scale | Cerca de la esquina sudeste, al sur de la casa, en el fondo marino. | GUÍA / PENDIENTE-ROM |
+| Ruta 124 | Big Pearl | Sector sudeste, al sudoeste de la casa, en el fondo marino. | GUÍA / PENDIENTE-ROM |
+| Ruta 124 | Pearl | Sector este, al noroeste de la casa, en el fondo marino. | GUÍA / PENDIENTE-ROM |
+| Ruta 124 | Heart Scale | Zona central, al noroeste de Swimmer Jenny, en el fondo marino. | GUÍA / PENDIENTE-ROM |
+| Ruta 124 | Calcium | Sector norte, en el fondo marino. | GUÍA / PENDIENTE-ROM |
+| Ruta 124 | Carbos | Zona central, al sur de Swimmer Spencer, fondo marino, hueco entre algas. | GUÍA / PENDIENTE-ROM |
+| Ruta 124 | Green Shard | Sector oeste, al sudeste de Swimmer Declan, fondo marino, hueco entre algas. | GUÍA / PENDIENTE-ROM |
+| Ruta 125 | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Cueva Cardumen | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Ruta 127 | Red Shard | Cerca de la esquina nordeste, al este de Fisherman Roger, bajo el agua, en una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 127 | HP Up | Cerca del centro, al nordeste de Triathlete Camden, bajo el agua, en una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 127 | Star Piece | Sector oeste, bajo el agua, en una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 127 | Heart Scale | Sector sur, bajo el agua, en una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 128 | Heart Scale | Sector norte, un paso al este de Cooltrainer Ruben. | GUÍA / PENDIENTE-ROM |
+| Ruta 128 | Pearl | Zona central, al noroeste de Triathlete Katelyn, bajo el agua, en una roca. | GUÍA / PENDIENTE-ROM |
+| Ruta 128 | Heart Scale | Zona central, en una isla al noroeste de Fisherman Wayne. | GUÍA / PENDIENTE-ROM |
+| Ruta 128 | Heart Scale | Cerca de la esquina sudoeste, en una isla al oeste de Triathlete Isaiah. | GUÍA / PENDIENTE-ROM |
+| Ruta 128 | Elixir | Nivel inferior con agua, sector norte, sobre la cascada, pequeña alcoba al este del agua. | GUÍA / PENDIENTE-ROM |
+| Cueva Cambiante | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Gruta Desértica | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Zona Safari, segundo sector | Zinc | Sector norte, repisa elevada, pequeña alcoba. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Zona Safari, segundo sector | Rare Candy | Cerca de la esquina nordeste, entre dos rocas. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Zona Safari, segundo sector | Full Restore | Cerca de la esquina sudeste, hueco entre parches de hierba. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Zona Safari, segundo sector | PP Up | Sector sur, hueco entre parches de hierba. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Cueva Terrena | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Cueva Marina | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| S.S. Marea | Leftovers | Nivel inferior, esquina noroeste. | GUÍA / PENDIENTE-ROM |
+| Frente de Batalla | Ninguno listado | La FAQ indica “Nothing”. | GUÍA / NO LISTADO |
+| Cueva Taller / Artisan Cave | Iron | Sector sur, roca norte de dos rocas. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Cueva Taller / Artisan Cave | Protein | Esquina noroeste, roca norte de dos rocas. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Cueva Taller / Artisan Cave | Calcium | Sector norte, terreno elevado, roca derecha de dos rocas. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+| Cueva Taller / Artisan Cave | Zinc | Sector este, al norte del HP Up, cráter, dentro de una roca. Exclusivo de Esmeralda según la FAQ. | GUÍA / PENDIENTE-ROM |
+
+**Nota sobre el recuento:** la FAQ declara 109 objetos ocultos. Esta tabla es una transcripción estructurada de las entradas de ubicación recuperadas en la consulta; antes de tratarla como inventario cerrado hay que cotejar el recuento y las entradas restantes directamente con la FAQ completa y con los eventos de la ROM. Las zonas marcadas “Nothing” solo reflejan lo que esa FAQ reporta.
+
+---
+
+## 5. Entrenadores: catálogo inicial y campos necesarios
+
+Las guías de recorrido sirven para identificar presencia y orden aproximado de entrenadores, pero las listas completas de nombres, equipos y niveles se deben cotejar con los scripts/datos de entrenador de Esmeralda.
+
+### Ejemplos confirmados por Guías Nintendo
+
+| Zona | Entrenadores / evento | Información disponible | Evidencia |
+|---|---|---|---|
+| Ruta 102 | Varios entrenadores del recorrido | La guía indica que varios entrenadores retan al jugador en el camino hacia Ciudad Petalia; no enumera aquí sus nombres ni equipos. | GUÍA |
+| Bosque Petalia | Recluta del Equipo Aqua | Combate obligatorio para continuar el recorrido. | GUÍA |
+| Ruta 104, sector superior | Dos entrenadores | La guía indica dos entrenadores en el sector superior. | GUÍA |
+| Ruta 104, puente | Pareja de gemelas | Combate doble para cruzar el puente si el equipo tiene al menos dos Pokémon. | GUÍA |
+| Gimnasio de Ciudad Férrica | Un entrenador y una pareja de entrenadores | Antes de Petra se combate contra un entrenador individual y otros dos juntos. | GUÍA |
+
+### Fuente secundaria para equipos
+
+La FAQ de Paradisio en GameFAQs contiene secciones tituladas “TRAINERS” y “BIKE ROUTE TRAINERS”, con nombres, especies y niveles. Debe usarse como índice auxiliar, no como fuente única de verdad. Los equipos pueden depender de la progresión, rematches o diferencias entre versiones.
+
+### Modelo de registro recomendado
+
+Cada entrenador debería convertirse en un registro con:
+
+| Campo | Descripción |
+|---|---|
+| `game_version` | Esmeralda; indicar región/revisión cuando se conozca. |
+| `map_group`, `map_num` | Identidad interna del mapa. |
+| `local_object_id` | ID del objeto/NPC en el mapa. |
+| `trainer_id` | ID de entrenador usado por el script. |
+| `trainer_class`, `trainer_name` | Clase y nombre localizados. |
+| `x`, `y`, `elevation` | Coordenadas del evento. |
+| `view_radius` | Radio de detección si corresponde. |
+| `party` | Pokémon, niveles y datos de combate aplicables. |
+| `defeat_flag` | Flag de derrota verificado. |
+| `rematch_data` | Datos de revancha, si existen. |
+| `source`, `confidence` | Procedencia y grado de verificación. |
+
+---
+
+## 6. Lógica de estados para el DexNav
+
+No usar una sola variable “encontrado/disponible” para todo. La guía y el código distinguen estados diferentes.
+
+### Entrenadores
+
+- **DISPONIBLE:** entrenador presente/activo en el mapa y flag de derrota apagado.
+- **ENCONTRADO:** el DexNav registró que el jugador lo detectó/localizó durante la sesión o mediante un dato persistente propio. No asumir que existe un flag nativo de “descubierto”.
+- **DERROTADO:** flag de entrenador activado.
+- **NO_ACTIVO / CONDICIONAL:** objeto de mapa oculto por un script/flag, evento de historia o condición de aparición. No anunciarlo como disponible hasta resolver esa condición.
+
+El flag de derrota no demuestra por sí solo que el entrenador esté actualmente visible en el mapa: se deben leer también los objetos activos y condiciones del mapa.
+
+### Objetos ocultos
+
+- **DISPONIBLE:** evento de objeto oculto presente en el mapa y flag de recogida apagado.
+- **ENCONTRADO:** el Itemfinder lo detectó o el DexNav lo localizó; puede ser una marca de sesión del DexNav si el juego no persiste ese descubrimiento.
+- **RECOGIDO:** flag de recogida activado.
+- **NO_ACTIVO / CONDICIONAL:** el evento no está activo por condiciones de historia/mapa.
+
+En `pokeemerald`, el Itemfinder recorre los eventos de fondo del mapa, filtra los de tipo objeto oculto y comprueba el flag correspondiente. La detección está limitada a una ventana alrededor del jugador; por eso un objeto puede estar disponible en el mapa pero no ser detectable desde la posición actual.
+
+### Objetos visibles, bayas y regalos
+
+Mantenerlos en categorías separadas:
+- `VISIBLE_ITEM`: objeto en Poké Ball/objeto del suelo.
+- `HIDDEN_ITEM`: evento de objeto oculto.
+- `BERRY_TREE`: árbol o parcela de bayas.
+- `NPC_GIFT`: regalo de personaje.
+- `REWARD`: recompensa de combate, misión o evento.
+- `SHOP`: objeto comprable; no es un pickup del mapa.
+
+No aplicar a todas las categorías la misma lógica de flag.
+
+---
+
+## 7. Reglas para convertir la guía en datos utilizables
+
+1. Mantener el nombre de guía y el nombre localizado en campos separados.
+2. No inventar coordenadas a partir de frases como “cerca de la esquina”.
+3. Extraer coordenadas, IDs y flags desde los datos de mapas/scripts de `pret/pokeemerald` y validarlos contra BPES Rev 0.
+4. Tratar la FAQ como referencia de ubicación, no como fuente de offsets RAM.
+5. Verificar por separado objetos visibles, ocultos, bayas, regalos y recompensas.
+6. Confirmar si cada registro es exclusivo de Esmeralda o compartido con Rubí/Zafiro.
+7. Conservar una URL/fuente y un nivel de confianza por registro.
+8. No mostrar “encontrado” si solo sabemos que el objeto existe en el mapa.
+9. Para entrenadores, diferenciar flag de derrota de visibilidad/actividad del NPC.
+10. No escribir en RAM ni modificar el guardado nativo durante las pruebas del lector.
+
+---
+
+## 8. Plan de trabajo para completar el catálogo
+
+### Fase A — completar inventario documental
+- Recuperar y cotejar las 109 entradas completas de la FAQ de Liquefy.
+- Extraer de GameFAQs los entrenadores por ruta y sus equipos.
+- Completar objetos visibles, bayas, regalos y recompensas con guías secundarias.
+- Resolver diferencias de nombres entre inglés y español.
+
+### Fase B — datos internos de mapas
+- Obtener los archivos de mapas, eventos y scripts de la revisión de Esmeralda de referencia.
+- Extraer eventos de objetos ocultos: mapa, coordenadas, objeto, cantidad y flag.
+- Extraer objetos/NPCs entrenadores: coordenadas, local ID, trainer ID, radio y script.
+- Extraer condiciones de aparición y scripts de progreso.
+
+### Fase C — validar contra BPES Rev 0
+ROM objetivo reportada para el proyecto:
+- Región/idioma: español.
+- Revisión: BPES Rev 0.
+- Tamaño: 16 MiB.
+- SHA-1: `FE1558A3DCB0360AB558969E09B690888B846DD9`.
+
+Comprobar que el contenido de mapas/scripts coincide con la ROM. No asumir que offsets, IDs o estructuras de una ROM inglesa se aplican sin verificación.
+
+### Fase D — lector de mundo V10
+- Leer los seis slots del equipo.
+- Leer mapa y coordenadas actuales.
+- Leer eventos activos del mapa.
+- Leer flags de entrenadores y objetos ocultos.
+- Emitir un log de solo lectura con conteos y ejemplos.
+- Medir el coste del lector por separado del tiempo de CPU del emulador.
+- Mantener intacta la base FAST+GPU, vídeo, audio y controles.
+
+---
+
+## 9. Limitaciones conocidas
+
+- Las FAQs de GameFAQs pueden ser antiguas, contener errores o describir referencias espaciales ambiguas.
+- Guías Nintendo es útil para el recorrido en español, pero no es un volcado exhaustivo de todos los eventos de cada mapa.
+- El índice de zonas no equivale a un listado de eventos.
+- Los nombres ingleses de la FAQ deben localizarse con la ROM española antes de mostrarlos al usuario.
+- La implementación de `pret/pokeemerald` es una referencia técnica de la misma familia de juego, pero sus identificadores/offsets no se deben trasladar directamente a la ROM BPES sin auditoría.
+- La lista de 109 objetos ocultos necesita una verificación de integridad antes de declararse completa.
+
+---
+
+## 10. Próximo entregable técnico
+
+El siguiente documento derivado debería ser un catálogo estructurado (JSON/CSV) generado a partir de los datos internos de mapas, no transcrito manualmente de guías. Campos mínimos:
+
+```json
+{
+  "game": "Pokemon Emerald",
+  "rom_sha1": "FE1558A3DCB0360AB558969E09B690888B846DD9",
+  "map": {
+    "map_group": null,
+    "map_num": null,
+    "guide_name_es": null
+  },
+  "events": [
+    {
+      "type": "HIDDEN_ITEM",
+      "x": null,
+      "y": null,
+      "elevation": null,
+      "item": null,
+      "quantity": null,
+      "flag_id": null,
+      "guide_description": null,
+      "source_url": null,
+      "verification": "PENDING_ROM"
+    }
+  ]
+}
+```
+
+Este esquema es ilustrativo; los valores `null` indican datos que todavía no fueron verificados y no deben sustituirse por estimaciones.

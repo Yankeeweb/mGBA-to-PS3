@@ -1,0 +1,203 @@
+Link Cable y Wireless Adapter en mGBA-to-PS3 — investigación y plan
+
+30 de diciembre de 2026 · Sin cambios en el código del repositorio
+
+Conclusiones
+
+1. mGBA no tiene enlace por red ni Wireless Adapter. Tu PS3 no puede conectarse directamente con un mGBA oficial de PC, tampoco con la versión 0.11.0. Hará falta un mGBA de PC modificado por nosotros, u otro emulador.
+2. El enlace local de mGBA no se puede enviar tal cual por la red. Sincroniza cada 4.096 ciclos, unas 69 veces por frame. Con 1 ms de ida y vuelta serían unos 68 ms por frame.
+3. El margen de CPU decide la arquitectura. FAST+GPU gasta unos 12,2 ms en el core de los 16,7 ms de un frame. Antes de diseñar hay que medir si cabe un segundo core sin video ni audio.
+4. Para Pokémon entre Rojo Fuego, Verde Hoja y Esmeralda, el Wireless Adapter tolera mejor la red que el cable. No sirve para Rubí/Zafiro ni para todos los juegos.
+5. Primer paso recomendado: prueba de dos cores en PS3, no sockets.
+
+Estado del repositorio y versiones
+
+| Elemento | Valor |
+| main | b0d01e1 (29/12). No contiene el código del emulador con imagen |
+| Código más reciente revisado | experiment/pokemon-battle-layout-audit-v8-20261229 (39b3c41), tests/mgba-first-image/ |
+| mGBA fijado | 52de910 (30/10/2026), anterior a la 0.11.0 |
+| PSL1GHT fijado | 89e42a7 |
+
+Conviene consolidar en una rama estable antes de empezar el enlace.
+
+1. Hardware del Link Cable
+
+Conector: 1 VCC (3,3 V), 2 SO (salida), 3 SI (entrada), 4 SD (datos compartidos), 5 SC (reloj), 6 GND. Referencias: esquema de Ziegler, pinout y GBATEK.
+
+| Registro | Dirección | Uso |
+| SIODATA32 / SIOMULTI0–1 | 0x04000120–122 | Dato de 32 bits o datos de jugadores 0 y 1 |
+| SIOMULTI2–3 | 0x04000124–126 | Datos de jugadores 2 y 3 |
+| SIOCNT | 0x04000128 | Control |
+| SIOMLT_SEND / SIODATA8 | 0x0400012A | Palabra a enviar o dato de 8 bits |
+| RCNT | 0x04000134 | Modo GPIO/JOY y estado de líneas |
+| JOYCNT, JOY_RECV, JOY_TRANS, JOYSTAT | 0x04000140, 150, 154, 158 | JOY Bus (GameCube) |
+| IE, IF, IME | 0x04000200, 202, 208 | Interrupciones; serie es el bit 7 |
+
+KEYINPUT (0x04000130) son los botones y no interviene en el enlace.
+
+| Modo | Selección | SIOCNT relevante | Comportamiento |
+| Normal 8 / 32 bits | RCNT.15=0; SIOCNT.12–13 = 0 / 1 | b0 reloj interno, b1 256 kHz o 2 MHz, b7 inicio, b14 IRQ | Intercambio punto a punto, tipo SPI |
+| Multiplayer | SIOCNT.12–13 = 2 | b0–1 velocidad, b2 SI, b3 SD, b4–5 ID, b6 error, b7 ocupado, b14 IRQ | El maestro inicia; hasta 4 reciben las 4 palabras de 16 bits |
+| UART | SIOCNT.12–13 = 3 | Velocidad, paridad, FIFO | Serie asíncrona |
+| GPIO / JOY Bus | RCNT.15=1; b14 = 0 / 1 | — | Líneas manuales / protocolo GameCube |
+
+En Multiplayer el ID sale de la posición en el cable, y un puesto vacío se lee como 0xFFFF. En Normal, quien usa reloj externo queda esperando hasta que el otro lo mueve.
+
+Tiempos que usa mGBA (16,78 MHz): Multiplayer a 115.200 con dos consolas, 5.755 ciclos (≈343 µs); Normal 32 a 2 MHz, 256 ciclos (≈15 µs); a 256 kHz, 2.048 (≈122 µs).
+
+2. Qué resuelve ya mGBA
+
+| Pieza | Archivo | Estado |
+| Registros, modos, duración e IRQ | src/gba/sio.c | Listo para Normal y Multiplayer; reutilizar |
+| Interfaz de periférico | struct GBASIODriver en include/mgba/gba/interface.h | Punto de extensión: setMode, connectedDevices, deviceId, start, finishMultiplayer, finishNormal8/32 |
+| Enlace entre instancias | src/gba/sio/lockstep.c | Coordinador en la misma memoria, con sleep/wake; no usa red |
+| JOY Bus con Dolphin | src/gba/sio/dolphin.c | TCP, solo para GameCube/Wii emulada |
+| UART | sio.c | Sin temporización implementada |
+| Wireless Adapter | — | No existe |
+
+Los archivos SIO entran en libmgba.a salvo que se compile con MINIMAL_CORE. El README lista el enlace por red y el Wireless Adapter como funciones planeadas.
+
+Según el anuncio de la 0.11.0, el enlace GBA se reescribió como base para netplay, pero es improbable que netplay o Wireless lleguen en la 0.12. En el issue #2379 el autor indica que el plan es que cada equipo ejecute todas las instancias y solo viajen botones. También rechazó una propuesta generada con un LLM, así que no cuentes con integrar nuestro código upstream: será un fork.
+
+3. Wireless Adapter (AGB-015)
+
+Es un periférico de radio con su propio juego de órdenes, no un cable inalámbrico. El juego le habla por el puerto serie en modo Normal 32 bits: hace un saludo de identificación, publica o busca salas, conecta y envía o recibe bloques. Un anfitrión admite hasta 4 clientes (5 jugadores). La Union Room junta a más jugadores visibles; Wikipedia indica hasta 30 y 46 juegos compatibles.
+
+La emulación debe implementar las órdenes del adaptador; la red solo transporta lo que en el hardware iría por radio.
+
+Referencias: análisis de davidgfnet, gba-link-connection, y rfu.c de gpSP (rfu_process_command, rfu_transfer, rfu_frame_update).
+
+4. Implementaciones existentes
+
+| Proyecto | Qué emula y cómo | Alcance | Reutilización |
+| mGBA | Cable Normal y Multiplayer; lockstep en memoria | Solo local | Base actual, MPL-2.0 |
+| gpSP libretro | Wireless completo y cable para algunos juegos (Pokémon, Advance Wars); paquetes Netpacket de RetroArch | LAN/Internet según RetroArch | La mejor referencia de Wireless. GPL-2.0 o posterior |
+| GBAdhoc (PSP) | gpSP sobre Wi-Fi ad-hoc, transporte fiable propio; fija 59,73 FPS | LAN e Internet experimental con relay | Muy útil como diseño para consola |
+| mgba-wifi-link | Core mGBA que ejecuta ambas consolas en cada equipo; solo viajan entradas, con 1–2 frames de búfer | 2 jugadores, solo Multiplayer, LAN; alpha | Diseño muy cercano al que necesitamos |
+| mGBA Plus | Misma idea, 2–4 GBA | Todos deben usar el mismo binario | Referencia |
+| VBA-M | Cable y RFU por TCP (puerto 5738); el maestro envía por transferencia y espera respuesta | Programa de PC | Protocolo implementable en teoría; GPL |
+| NanoBoyAdvance, BizHawk y otros | No los revisé | Pendiente | — |
+
+No verifiqué la compatibilidad de estos proyectos con hardware real ni ejecuté sus binarios. La tabla describe su código o documentación.
+
+5. PlayStation 3 con PSL1GHT
+
+En las cabeceras de la versión fijada están declarados socket, bind, listen, accept, connect, sendto, recvfrom, setsockopt, poll, select, netPoll y gethostbyname; también SO_BROADCAST, SO_NBIO, SO_RCVTIMEO e IP_ADD_MEMBERSHIP. Existen libnet y libnetctl, y el SDK incluye ejemplos de red.
+
+| Tema | Situación |
+| Enlazado | Añadir -lnet -lnetctl, cargar SYSMODULE_NET, netInitialize |
+| TCP_NODELAY | No apareció en las cabeceras; comprobar valor y efecto |
+| Broadcast y multicast | Declarados, sin probar; dejar IP manual como alternativa |
+| Hilos | Disponibles (sys/thread.h); el proyecto ya usa uno para audio |
+| HEN | No veo razón para requerir CFW; hay que probarlo en tu consola |
+
+Declarado en una cabecera no significa probado: no compilé ni ejecuté código de red.
+
+6. Sincronización
+
+Pokémon Gen 3 usa Multiplayer a 115.200. Según link.c de pokeemerald, hace 9 transferencias por frame (verificación más 8 palabras), y el esclavo marca retraso tras más de 10 frames sin interrupción serie. Un valor erróneo rompe la verificación.
+
+| Estrategia | Coste de CPU | Tolerancia a latencia | Juegos | Veredicto |
+| A. Lockstep por red (cada 4.096 ciclos) | 1 core | Casi nula | Todos | Descartada |
+| B. Bloquear en cada transferencia | 1 core | Con 4,5 ms libres y 9 transferencias: menos de ~0,5 ms por ida y vuelta | Todos | Poco viable en Wi-Fi |
+| C. Dos cores en cada equipo, viajan botones | 2 cores | N frames de retardo (2 ≈ 33 ms) | Todos los de cable | Preferida, si pasa la medición |
+| D. Protocolo específico del juego con búfer | 1 core | Alta (≈100 ms) | Solo los programados | Plan B para Pokémon |
+| E. Wireless Adapter | 1 core | Alta (GBAdhoc da ~117 ms) | Los compatibles | Segunda línea, o primera para FR/LG/E |
+
+En C, la PS3 ya usa 12,2 ms para su juego. El segundo core puede omitir imagen y audio, pero no sé cuánto cuesta así. El PPU tiene dos hilos de hardware que comparten recursos, por lo que repartirlos tampoco garantiza el doble. Por lo mismo, dos instancias jugables en una sola PS3 no están aseguradas.
+
+Reglas para C:
+
+- Mismo commit de mGBA, ajustes, BIOS, hora RTC inicial y ROMs en ambos lados. Comparar hashes al conectar.
+- Cada equipo necesita la ROM y la partida del otro en una copia en memoria que nunca se escribe a disco.
+- Comparar periódicamente un hash del estado; ante diferencias o corte, cerrar la sesión.
+- TCP al principio; UDP con confirmación y reenvío si el jitter molesta.
+- Menú, pausa o XMB pausan ambos lados con latidos de conexión.
+- Sin rollback ni save states. Un corte durante un intercambio puede perder o duplicar un Pokémon: exigir copia de la partida antes.
+
+7. PS3 y PC
+
+| Opción | ¿Sin modificar el programa de PC? | Valoración |
+| mGBA oficial | No existe la función | Imposible hoy |
+| mGBA de PC con nuestro mismo módulo | No; lo compilamos para Windows 10 con GitHub Actions | Recomendada |
+| Programa auxiliar junto a mGBA oficial | — | No encontré una interfaz que permita controlar el puerto serie desde fuera |
+| Protocolo de VBA-M | Sí, con VBA-M | Prototipo aparte; sufre el coste de la opción B |
+| gpSP en RetroArch de PC | Sí, con RetroArch | Posible para Wireless; habría que replicar su protocolo de red |
+
+En PC sobra margen de CPU, pero el ritmo lo marca la PS3.
+
+8. LAN e Internet
+
+- LAN: descubrimiento por broadcast e IP manual de respaldo; un anfitrión escucha y el otro conecta.
+- Internet, paso 1: IP directa con redirección de puerto, o una VPN entre routers.
+- Paso 2: servidor de encuentro pequeño y UDP hole punching.
+- Paso 3: relay cuando el NAT lo impida (CGNAT). Es un servidor que alguien debe alojar.
+
+HTTP o HTTPS funcionando no demuestra que este transporte funcione. Entre países, la latencia favorece las opciones D y E.
+
+9. Pokémon de tercera generación
+
+Fuentes: Centro Pokémon, cable, intercambio y mezcla de registros.
+
+| Función | Juegos | Jugadores | Cable | Wireless |
+| Intercambio E↔E y E↔FR/LG | E, FR, LG | 2 | Sí | Sí |
+| Intercambio con Rubí/Zafiro | R/S con R, S, E, FR, LG | 2 | Sí | No |
+| Combate individual o doble | R, S, E, FR, LG | 2 | Sí | Solo entre E/FR/LG |
+| Combate múltiple | Igual | 4 | Sí | Solo entre E/FR/LG |
+| Mezcla de registros | R, S, E | 2–4 | Sí | Solo entre Esmeraldas |
+| Concursos en enlace y licuadora de bayas | R, S, E | Hasta 4 | Sí | E con E; verificar cada caso |
+| Union Room y Berry Crush | FR, LG, E | Varios | No | Sí |
+| Mystery Gift | E, FR, LG | — | Pendiente de verificar | Sí |
+| Colosseum, XD, Box | R, S, E, FR, LG | — | Cable GBA–GameCube (JOY Bus) | No |
+
+Restricciones: R/S japonés no mezcla registros con ediciones internacionales. Intercambiar entre E y FR/LG exige avanzar en la historia (Pokédex Nacional y, en FR/LG, la misión de Celio). Todas las filas con cable usan Multiplayer de 16 bits según el diseño de los juegos; solo lo confirmé en el código de Esmeralda.
+
+10. Arquitectura propuesta
+
+| Capa | Archivo nuevo propuesto | Responsabilidad |
+| Emulación SIO | mGBA sin cambios | Registros, tiempos, IRQ |
+| Sesión | link_session.c | Cores, coordinador lockstep, entradas, hashes |
+| Protocolo | link_protocol.c | Mensajes con versión y orden de bytes fijo (PS3 es big-endian) |
+| Transporte | link_net_ps3.c, link_net_pc.c | Sockets y reconexión |
+| Interfaz | link_menu.c | Anfitrión, unirse, IP, estado |
+| Wireless | link_rfu.c (un GBASIODriver) | Órdenes del adaptador, con transporte intercambiable |
+
+También cambiarían source/main.c (bucle de frames, entradas y guardado), el Makefile y un workflow nuevo. present_gpu y el audio no deberían tocarse. Con el enlace desactivado, el bucle debe ser el actual.
+
+Si se copia código de gpSP, el PKG combinado queda sujeto a la GPL y hay que publicar el código fuente completo. Decidirlo antes de copiar.
+
+11. Plan por fases
+
+| Fase | Objetivo y APIs | Riesgo | Criterio de éxito y evidencia |
+| 0. Medición | Segundo mCore con frameskip y sin audio en PS3 | No cabe en 16,7 ms | 10 min con 2 cores; media y máximo por frame en el registro |
+| 1. Lockstep local | GBASIOLockstepCoordinator, mLockstepUser, setPeripheral; primero en PC, luego PS3 | sleep/wake con runFrame en un hilo | ROM de prueba recibe los valores exactos en cada ID; intercambio local completado |
+| 2. LAN PS3↔PS3 | Entradas por libnet | Divergencia, jitter | Intercambio y combate; hashes iguales 30 min |
+| 3. PS3↔PC | Mismo módulo en fork de mGBA para Windows 10 | Diferencias little/big-endian | Igual que fase 2, cruzado |
+| 4. Wireless | GBASIODriver propio en modo Normal 32 | Temporización del adaptador | Union Room, intercambio y combate FR/LG/E |
+| 5. Internet | Encuentro, hole punching, relay | NAT, costo del servidor | Sesión entre dos redes distintas |
+| 6. Validación Pokémon | Matriz completa de la sección 9 | Versiones e idiomas | Cada función terminada, guardada y recargada |
+
+Si la fase 0 falla, las alternativas son la opción E para FR/LG/E, o la D para intercambios que incluyan Rubí/Zafiro. Cambiaría el orden que pediste, así que la decisión es tuya.
+
+12. Pruebas
+
+| Prueba | Qué debe demostrar |
+| Detección, Normal 8, Normal 32 y Multiplayer | ROM casera que envía secuencias conocidas y verifica cada palabra |
+| UART | Solo si aparece un juego que lo necesite; hoy mGBA no lo completa |
+| Desconexión y reconexión | Error visible en el juego, sin cuelgue ni partida dañada |
+| FPS distintos | Un lado frenado a 50 FPS: el otro espera y no diverge |
+| Latencia 1, 20, 50, 100 ms y jitter | Límite jugable medido |
+| Pérdida 1 % y 5 % | Reenvío correcto; ningún dato alterado |
+| PS3↔PS3 y PS3↔PC | Ambos sentidos, anfitrión alternado |
+| Intercambio y combate | Fotos o video, y las dos partidas recargadas con el resultado |
+| Regresión | Enlace apagado: mismos tiempos FAST+GPU y audio sin cortes |
+
+Que los sockets conecten no cuenta como éxito. Los registros deben llevar componente, versión, fecha e identificador, por ejemplo mgba_ps3_link_phase0_dualcore_v1_20261230_001.
+
+Pendiente de confirmar
+
+- Coste del segundo core sin video (fase 0).
+- Latencia real entre tus equipos, por cable y Wi-Fi.
+- Que mGBA produzca estados idénticos en PPC big-endian y en x86.
+- Funcionamiento de broadcast, multicast y TCP_NODELAY en HEN.
+- Mystery Gift por cable y los minijuegos en cada combinación.

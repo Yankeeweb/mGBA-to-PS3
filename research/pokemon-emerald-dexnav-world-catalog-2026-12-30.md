@@ -601,6 +601,31 @@ La tabla de la sección 4 transcribía tres objetos ocultos de Ruta 104 (Antidot
 
 Se consultó también `include/constants/opponents.h` de la misma referencia. Los valores numéricos de trainer ID para Ruta 102 y Ruta 104 se incorporaron a las tablas anteriores. Son IDs de oponente de `pret/pokeemerald`, no números de flag de guardado ni IDs confirmados para BPES Rev 0. Para calcular/leer flags de derrota hay que resolver la constante base `TRAINER_FLAGS_START` y verificar el comportamiento de la ROM objetivo; no sumar ni asumir valores en el lector sin esa comprobación.
 
+### Resolución de flags numéricos en la referencia
+
+La referencia define `FLAG_HIDDEN_ITEMS_START = 0x1F4` y `TRAINER_FLAGS_START = 0x500`. En `src/battle_setup.c`, las consultas de entrenadores usan `FlagGet(TRAINER_FLAGS_START + trainerId)`; los eventos ocultos usan el ID relativo más `FLAG_HIDDEN_ITEMS_START`. Por tanto, los siguientes números se pueden calcular para esta referencia, pero **no deben tratarse como validados en BPES Rev 0**.
+
+| Elemento | Constante | Número de flag de referencia |
+|---|---|---:|
+| Ruta 102 — Calvin | `TRAINER_FLAGS_START + 318` | `0x63E` |
+| Ruta 102 — Rick | `TRAINER_FLAGS_START + 615` | `0x767` |
+| Ruta 102 — Tiana | `TRAINER_FLAGS_START + 603` | `0x75B` |
+| Ruta 102 — Allen | `TRAINER_FLAGS_START + 333` | `0x64D` |
+| Ruta 104 — Haley | `TRAINER_FLAGS_START + 604` | `0x75C` |
+| Ruta 104 — Ivan | `TRAINER_FLAGS_START + 337` | `0x651` |
+| Ruta 104 — Gina/Mia | `TRAINER_FLAGS_START + 483` | `0x6E3` |
+| Ruta 104 — Winston | `TRAINER_FLAGS_START + 136` | `0x588` |
+| Ruta 104 — Cindy | `TRAINER_FLAGS_START + 114` | `0x572` |
+| Ruta 104 — Billy | `TRAINER_FLAGS_START + 319` | `0x63F` |
+| Ruta 104 — Darian | `TRAINER_FLAGS_START + 696` | `0x7B8` |
+| Ruta 104 — Super Potion oculta | `FLAG_HIDDEN_ITEMS_START + 0x2C` | `0x220` |
+| Ruta 104 — Poké Ball oculta | `FLAG_HIDDEN_ITEMS_START + 0x3E` | `0x232` |
+| Ruta 104 — Potion oculta | `FLAG_HIDDEN_ITEMS_START + 0x25` | `0x219` |
+| Ruta 104 — Antidote oculto | `FLAG_HIDDEN_ITEMS_START + 0x55` | `0x249` |
+| Ruta 104 — Heart Scale oculta | `FLAG_HIDDEN_ITEMS_START + 0x58` | `0x24C` |
+
+Estos valores son identificadores lógicos de flags, no offsets de bytes dentro de SaveBlock1. Para leerlos desde RAM todavía hay que localizar y validar el array de flags y la rutina de indexación/bitmask exacta en la ROM objetivo.
+
 ### Consecuencia para el lector DexNav
 
 1. Enumerar por separado `object_events` y `bg_events`.

@@ -27,8 +27,8 @@
 #include "pokemon_ram_reader.h"
 #endif
 
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
-#define BUILD_LABEL "MGBA-PS3-POKEMON-DEXNAV-WORLD-READER-V10-20261230"
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
+#define BUILD_LABEL "MGBA-PS3-POKEMON-DEXNAV-WORLD-READER-V11-20261230"
 static char log_path[192];
 #elif defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)
 #define BUILD_LABEL "MGBA-PS3-POKEMON-BATTLE-CANDIDATE-AUDIT-V9-20261230"
@@ -82,7 +82,6 @@ static int rom_loaded;
 static int save_loaded;
 static char current_rom_path[ROM_PATH_CAP];
 static char current_save_path[ROM_PATH_CAP];
-static char current_save_temp_path[ROM_PATH_CAP];
 
 static s32 log_fd = -1;
 static gcmContextData *context;
@@ -582,85 +581,6 @@ static void draw_frame(uint32_t *ptr, uint32_t frame) {
     }
 }
 
-static uint32_t save_hash32(const uint8_t *data, size_t size) {
-    uint32_t hash = 2166136261u;
-    size_t i;
-    for (i = 0; i < size; ++i) {
-        hash = (hash ^ data[i]) * 16777619u;
-    }
-    return hash;
-}
-
-/* Export live save RAM to a temporary file, verify it, then atomically
- * replace the persistent .sav. Never truncate the file currently mmap'ed
- * by mGBA while the core is running. */
-static int save_snapshot(void) {
-    void *save_data = NULL;
-    void *verify_data = NULL;
-    size_t save_size;
-    struct VFile *out;
-    ssize_t written, read_back;
-
-    if (!core || !rom_loaded || !save_loaded) return 0;
-    save_size = core->savedataClone(core, &save_data);
-    if (!save_size || !save_data) {
-        record("STAGE=SAVE_NO_DATA_TO_EXPORT\n");
-        return 0;
-    }
-
-    out = VFileOpenFD(current_save_temp_path, O_CREAT | O_TRUNC | O_RDWR);
-    if (!out) {
-        free(save_data);
-        record("STAGE=SAVE_TEMP_OPEN_FAILED\n");
-        return 1;
-    }
-    written = out->write(out, save_data, save_size);
-    if (written != (ssize_t)save_size || out->seek(out, 0, SEEK_SET) < 0) {
-        out->close(out);
-        free(save_data);
-        record("STAGE=SAVE_TEMP_WRITE_FAILED\n");
-        return 2;
-    }
-
-    verify_data = malloc(save_size);
-    if (!verify_data) {
-        out->close(out);
-        free(save_data);
-        record("STAGE=SAVE_VERIFY_ALLOC_FAILED\n");
-        return 3;
-    }
-    read_back = out->read(out, verify_data, save_size);
-    if (read_back != (ssize_t)save_size ||
-        memcmp(save_data, verify_data, save_size) != 0) {
-        out->close(out);
-        free(verify_data);
-        free(save_data);
-        record("STAGE=SAVE_VERIFY_FAILED\n");
-        return 4;
-    }
-    if (!out->sync(out, NULL, 0)) {
-        out->close(out);
-        free(verify_data);
-        free(save_data);
-        record("STAGE=SAVE_TEMP_SYNC_FAILED\n");
-        return 5;
-    }
-    out->close(out);
-    free(verify_data);
-
-    if (rename(current_save_temp_path, current_save_path) != 0) {
-        free(save_data);
-        record("STAGE=SAVE_RENAME_FAILED\n");
-        return 5;
-    }
-
-    log_u64("SAVE_EXPORTED_SIZE", save_size);
-    log_number("SAVE_EXPORTED_FNV1A", save_hash32((const uint8_t *)save_data, save_size));
-    record("STAGE=SAVE_SNAPSHOT_OK\n");
-    free(save_data);
-    return 0;
-}
-
 static int init_core(void) {
     struct VFile *rom;
     unsigned w = 0, h = 0;
@@ -1041,8 +961,7 @@ static int prepare_rom_paths(const rom_entry *rom) {
         return 2;
     }
     if (snprintf(current_rom_path, sizeof(current_rom_path), "%s", rom->path) >= (int)sizeof(current_rom_path) ||
-        snprintf(current_save_path, sizeof(current_save_path), "%s/%s_%s.sav", SAVE_DIR, rom->source, stem) >= (int)sizeof(current_save_path) ||
-        snprintf(current_save_temp_path, sizeof(current_save_temp_path), "%s.tmp", current_save_path) >= (int)sizeof(current_save_temp_path))
+        snprintf(current_save_path, sizeof(current_save_path), "%s/%s_%s.sav", SAVE_DIR, rom->source, stem) >= (int)sizeof(current_save_path))
         return 3;
     record("SELECTED_ROM=");
     record(current_rom_path);
@@ -1161,7 +1080,6 @@ static int rom_browser_select(uint32_t *current_buffer) {
 static void cleanup(void) {
     uint32_t i;
     audio_shutdown();
-    if (core && rom_loaded && save_loaded) (void)save_snapshot();
     if (core) {
         if (rom_loaded) core->unloadROM(core);
         core->deinit(core);
@@ -1220,9 +1138,9 @@ int main(void) {
 #endif
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
-    #if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+    #if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
     (void)snprintf(log_path, sizeof(log_path),
-        "/dev_hdd0/tmp/mgba_ps3_pokemon_dexnav_world_reader_v10_20261230_%llu.txt",
+        "/dev_hdd0/tmp/mgba_ps3_pokemon_dexnav_world_reader_v11_20261230_%llu.txt",
         (unsigned long long)sysGetSystemTime());
     if (sysFsOpen(log_path, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
     record(BUILD_LABEL "\n");

@@ -458,3 +458,75 @@ El siguiente documento derivado debería ser un catálogo estructurado (JSON/CSV
 ```
 
 Este esquema es ilustrativo; los valores `null` indican datos que todavía no fueron verificados y no deben sustituirse por estimaciones.
+
+
+---
+
+## 11. Nueva fuente prioritaria: listas de entrenadores extraídas de la ROM
+
+**Actualización de investigación: 2026-12-30.**
+
+Se incorpora [Almar's Guides — Pokémon Emerald Trainer Lists](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/). La propia web explica que muchas entradas se obtuvieron examinando directamente los archivos de la ROM y que se verificaron con fuentes adicionales. Es una fuente de mucho mayor valor para el catálogo de entrenadores que una guía narrativa, aunque no reemplaza la auditoría de BPES Rev 0.
+
+Páginas alfabéticas consultadas:
+
+- [Trainers A](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-a/)
+- [Trainers B-C](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-b-c/)
+- [Trainers D-E](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-d-e/)
+- [Trainers F-G](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-f-g/)
+- [Trainers H-I](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-h-i/)
+- [Trainers J-L](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-j-l/)
+- [Trainers M-O](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-m-o/)
+- [Trainers P-S](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-p-s/)
+- [Trainers T-Z](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-t-z/)
+
+### Muestra inicial: Ruta 102
+
+La lista ROM-mined permite identificar al menos estos cuatro registros de entrenadores para Ruta 102:
+
+| Nombre | Clase | Equipo publicado | Fuente |
+|---|---|---|---|
+| Calvin | Joven (Youngster) | Poochyena Nv. 5 | [B-C](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-b-c/) |
+| Allen | Joven (Youngster) | Zigzagoon Nv. 4; Taillow Nv. 3 | [A](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-a/) |
+| Rick | Cazabichos (Bug Catcher) | Wurmple Nv. 4; Wurmple Nv. 4 | [P-S](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-p-s/) |
+| Tiana | Chica (Lass) | Zigzagoon Nv. 4; Shroomish Nv. 4 | [T-Z](https://almarsguides.com/retro/walkthroughs/gba/games/pokemonemerald/misc/lists/trainers-t-z/) |
+
+Esta muestra coincide con el objetivo de la primera zona de prueba: la partida de referencia ya permitió observar a Treecko como Pokémon del jugador y a Zigzagoon/Wurmple en encuentros. Sin embargo, la coincidencia de especies no identifica por sí sola al entrenador ni prueba su flag; la identificación debe hacerse por el ID de entrenador/script y el estado del mapa.
+
+### Cómo interpretar las entradas repetidas
+
+La notación `#1`, `#2`, etc. que aparece en algunos nombres representa equipos/etapas de revancha publicados para ese entrenador. No deben convertirse en NPCs distintos. El catálogo debe separar:
+
+- identidad del entrenador/NPC;
+- equipo de primer combate;
+- niveles/equipo de revancha según el estado de Match Call;
+- flag de derrota inicial;
+- datos/flag o condición de revancha.
+
+No asumir que el entrenador reaparece físicamente en el mapa solo porque su entrada tenga un equipo #2–#5. La disponibilidad de revancha debe tratarse como una función distinta de la presencia del NPC original.
+
+### Complemento: PokéNav / Trainer's Eye
+
+- [GameFAQs — Trainer's Eye FAQ](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/22417)
+- [GameFAQs — Match Call FAQ](https://gamefaqs.gamespot.com/gba/921905-pokemon-emerald-version/faqs/44825)
+
+Estas guías describen la lista de entrenadores registrados y la posibilidad de revancha. Son útiles para diseñar la sección de “rematches”, pero no equivalen al listado completo de todos los NPC entrenadores del mundo.
+
+### Limitaciones de la fuente Almar
+
+- La ubicación suele estar expresada como ruta, ciudad o instalación, no como coordenada.
+- Algunos registros no incluyen ubicación.
+- Los equipos repetidos son variantes de progresión/revancha, no necesariamente personajes diferentes.
+- La página no ofrece por sí sola `mapGroup/mapNum`, `localObjectId`, `trainerId` ni número de flag.
+- Los nombres están en inglés y deben mapearse a la localización española de BPES.
+- Aunque se indica minería de ROM, no se afirma que la ROM examinada sea exactamente la revisión española BPES Rev 0.
+
+Por eso la clasificación correcta para estos registros es **ROM-REFERENCE / PENDING-BPES**, no “verificado en nuestra ROM”.
+
+### Próximo lote de extracción
+
+1. Convertir las nueve listas alfabéticas en un inventario normalizado, sin duplicar entrenadores por cada nivel de revancha.
+2. Agrupar por ubicación y contrastar con los eventos de cada mapa.
+3. Añadir las listas de objetos de Almar como contraste independiente del inventario de GameFAQs.
+4. Obtener de los datos de mapas/scripts los IDs y coordenadas reales.
+5. Verificar el resultado contra BPES Rev 0 antes de generar los datos consumidos por el lector V10.

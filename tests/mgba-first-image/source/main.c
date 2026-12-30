@@ -1384,7 +1384,7 @@ int main(void) {
             {
                 char timing_line[96];
                 (void)snprintf(timing_line, sizeof(timing_line),
-                    "RAM_READER_SAMPLE_DURATION_US=%llu\\n",
+                    "RAM_READER_SAMPLE_DURATION_US=%llu\n",
                     (unsigned long long)(sysGetSystemTime() - ram_reader_start));
                 record(timing_line);
             }

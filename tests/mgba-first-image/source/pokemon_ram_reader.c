@@ -439,7 +439,14 @@ static void decode_party_record(const uint8_t *record, unsigned slot) {
     (void)snprintf(line, sizeof(line), "PARTY_PID=0x%08X\n", (unsigned)personality); emit(line);
     (void)snprintf(line, sizeof(line), "PARTY_OTID=0x%08X\n", (unsigned)ot_id); emit(line);
     (void)snprintf(line, sizeof(line), "PARTY_SPECIES=%u\n", (unsigned)species); emit(line);
-    (void)snprintf(line, sizeof(line), "PARTY_LEVEL=%u\n", (unsigned)record[0x54]); emit(line);
+    (void)snprintf(line, sizeof(line), "PARTY_LEVEL=%u\\n", (unsigned)record[0x54]); emit(line);
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+    (void)snprintf(line, sizeof(line),
+        "PARTY_STATUS=0x%08X\\nPARTY_HP=%u\\nPARTY_MAX_HP=%u\\n",
+        (unsigned)read_le32(record + 0x50),
+        (unsigned)read_le16(record + 0x56),
+        (unsigned)read_le16(record + 0x58)); emit(line);
+#endif
     (void)snprintf(line, sizeof(line), "PARTY_MOVE_1=%u\nPARTY_MOVE_2=%u\nPARTY_MOVE_3=%u\nPARTY_MOVE_4=%u\n",
                    (unsigned)moves[0], (unsigned)moves[1],
                    (unsigned)moves[2], (unsigned)moves[3]); emit(line);
@@ -484,6 +491,161 @@ static void inspect_party(const uint8_t *ewram, uint32_t save1_address) {
     }
     emit("PARTY_READ_STATUS=READ_ONLY_DECODE_COMPLETE\n");
 }
+
+
+#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V10)
+#define SAVE1_FLAGS_OFFSET 0x1270u
+#define SAVE1_FLAGS_BYTES  0x12Cu
+#define SAVE1_BERRY_TREES_OFFSET 0x169Cu
+#define BERRY_TREE_RECORD_SIZE 6u
+
+struct DexNavFlagEntry {
+    const char *name;
+    uint16_t flag_id;
+};
+
+struct DexNavTrainerEntry {
+    const char *name;
+    uint8_t map_num;
+    int16_t x;
+    int16_t y;
+    uint16_t trainer_id;
+};
+
+static const struct DexNavTrainerEntry s_dexnav_trainers[] = {
+    { "CALVIN", 17, 33, 14, 318 },
+    { "RICK",   17, 25, 15, 615 },
+    { "TIANA",  17,  8,  7, 603 },
+    { "ALLEN",  17, 19,  4, 333 },
+    { "HALEY",  19, 31, 24, 604 },
+    { "IVAN",   19, 29,  8, 337 },
+    { "GINA_MIA_DOUBLE", 19, 27, 15, 483 },
+    { "WINSTON",19, 21, 25, 136 },
+    { "CINDY",  19, 11, 44, 114 },
+    { "BILLY",  19, 18, 67, 319 },
+    { "DARIAN", 19, 15, 59, 696 }
+};
+
+struct DexNavItemEntry {
+    const char *name;
+    uint8_t map_num;
+    int16_t x;
+    int16_t y;
+    uint16_t flag_id;
+    uint8_t hidden;
+};
+
+static const struct DexNavItemEntry s_dexnav_items[] = {
+    { "R102_POTION_VISIBLE", 17, 11, 15, 0x3E8, 0 },
+    { "R104_PP_UP_VISIBLE", 19, 39, 15, 0x3EA, 0 },
+    { "R104_POKE_BALL_VISIBLE", 19, 29, 53, 0x421, 0 },
+    { "R104_X_ACCURACY_VISIBLE", 19, 37, 22, 0x45B, 0 },
+    { "R104_POTION_VISIBLE", 19,  5,  8, 0x46F, 0 },
+    { "R104_SUPER_POTION_HIDDEN", 19,  7,  6, 0x220, 1 },
+    { "R104_POKE_BALL_HIDDEN", 19,  3,  9, 0x232, 1 },
+    { "R104_POTION_HIDDEN", 19, 14, 55, 0x219, 1 },
+    { "R104_ANTIDOTE_HIDDEN", 19, 16, 72, 0x249, 1 },
+    { "R104_HEART_SCALE_HIDDEN", 19, 16, 64, 0x24C, 1 }
+};
+
+struct DexNavBerryEntry {
+    const char *name;
+    uint8_t tree_id;
+    uint8_t map_num;
+};
+
+static const struct DexNavBerryEntry s_dexnav_berries[] = {
+    { "R102_PECHA", 1, 17 },
+    { "R102_ORAN", 2, 17 },
+    { "R104_SOIL_1", 3, 19 },
+    { "R104_ORAN_1", 4, 19 },
+    { "R104_CHERI_1", 8, 19 },
+    { "R104_SOIL_2", 9, 19 },
+    { "R104_LEPPA", 10, 19 },
+    { "R104_ORAN_2", 11, 19 },
+    { "R104_SOIL_3", 12, 19 },
+    { "R104_PECHA", 13, 19 },
+    { "R104_SOIL_4", 75, 19 },
+    { "R104_CHERI_2", 76, 19 }
+};
+
+static int dexnav_flag_is_set(const uint8_t *save, uint16_t flag_id) {
+    uint32_t byte_index = flag_id / 8u;
+    if (byte_index >= SAVE1_FLAGS_BYTES) return -1;
+    return (save[SAVE1_FLAGS_OFFSET + byte_index] &
+            (uint8_t)(1u << (flag_id & 7u))) != 0;
+}
+
+static void inspect_dexnav_world(const uint8_t *save) {
+    int map_group = save[0x04];
+    int map_num = save[0x05];
+    int16_t player_x = (int16_t)read_le16(save + 0x00);
+    int16_t player_y = (int16_t)read_le16(save + 0x02);
+    char line[192];
+    size_t i;
+
+    (void)snprintf(line, sizeof(line),
+        "DEXNAV_MAP_GROUP=%d\\nDEXNAV_MAP_NUM=%d\\n"
+        "DEXNAV_PLAYER_X=%d\\nDEXNAV_PLAYER_Y=%d\\n",
+        map_group, map_num, player_x, player_y);
+    emit(line);
+
+    for (i = 0; i < sizeof(s_dexnav_trainers) / sizeof(s_dexnav_trainers[0]); ++i) {
+        const struct DexNavTrainerEntry *e = &s_dexnav_trainers[i];
+        int defeated = dexnav_flag_is_set(save, (uint16_t)(0x500u + e->trainer_id));
+        (void)snprintf(line, sizeof(line),
+            "DEXNAV_TRAINER=%s\\nDEXNAV_TRAINER_MAP_NUM=%u\\n"
+            "DEXNAV_TRAINER_X=%d\\nDEXNAV_TRAINER_Y=%d\\n"
+            "DEXNAV_TRAINER_MAP_ACTIVE=%u\\nDEXNAV_TRAINER_DEFEATED_FLAG=%d\\n",
+            e->name, (unsigned)e->map_num, e->x, e->y,
+            (unsigned)(map_group == 0 && map_num == e->map_num),
+            defeated);
+        emit(line);
+    }
+
+    for (i = 0; i < sizeof(s_dexnav_items) / sizeof(s_dexnav_items[0]); ++i) {
+        const struct DexNavItemEntry *e = &s_dexnav_items[i];
+        int collected = dexnav_flag_is_set(save, e->flag_id);
+        (void)snprintf(line, sizeof(line),
+            "DEXNAV_ITEM=%s\\nDEXNAV_ITEM_MAP_NUM=%u\\n"
+            "DEXNAV_ITEM_X=%d\\nDEXNAV_ITEM_Y=%d\\n"
+            "DEXNAV_ITEM_HIDDEN=%u\\nDEXNAV_ITEM_MAP_ACTIVE=%u\\n"
+            "DEXNAV_ITEM_COLLECTED_FLAG=%d\\n",
+            e->name, (unsigned)e->map_num, e->x, e->y,
+            (unsigned)e->hidden,
+            (unsigned)(map_group == 0 && map_num == e->map_num),
+            collected);
+        emit(line);
+    }
+
+    for (i = 0; i < sizeof(s_dexnav_berries) / sizeof(s_dexnav_berries[0]); ++i) {
+        const struct DexNavBerryEntry *e = &s_dexnav_berries[i];
+        const uint8_t *tree;
+        uint8_t stage_flags, water_flags;
+        uint32_t offset;
+        if (map_group != 0 || map_num != e->map_num) continue;
+        offset = SAVE1_BERRY_TREES_OFFSET +
+                 (uint32_t)e->tree_id * BERRY_TREE_RECORD_SIZE;
+        tree = save + offset;
+        stage_flags = tree[1];
+        water_flags = tree[5];
+        (void)snprintf(line, sizeof(line),
+            "DEXNAV_BERRY=%s\\nDEXNAV_BERRY_TREE_ID=%u\\n"
+            "DEXNAV_BERRY_ID=%u\\nDEXNAV_BERRY_STAGE=%u\\n"
+            "DEXNAV_BERRY_STOP_GROWTH=%u\\n"
+            "DEXNAV_BERRY_MINUTES_NEXT_STAGE=%u\\n"
+            "DEXNAV_BERRY_YIELD=%u\\nDEXNAV_BERRY_REGROWTH_COUNT=%u\\n"
+            "DEXNAV_BERRY_WATER_FLAGS=0x%02X\\n",
+            e->name, (unsigned)e->tree_id, (unsigned)tree[0],
+            (unsigned)(stage_flags & 0x7Fu),
+            (unsigned)(stage_flags >> 7),
+            (unsigned)read_le16(tree + 2), (unsigned)tree[4],
+            (unsigned)(water_flags & 0x0Fu), (unsigned)(water_flags >> 4));
+        emit(line);
+    }
+    emit("DEXNAV_WORLD_READ_STATUS=READ_ONLY_COMPLETE\\n");
+}
+#endif
 
 static void inspect_saveblock_pointers(uint32_t frame) {
     size_t iwram_size = 0, ewram_size = 0;

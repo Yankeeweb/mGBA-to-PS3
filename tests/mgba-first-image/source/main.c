@@ -26,8 +26,14 @@
 #ifdef MGBA_POKEMON_RAM_READER
 #include "pokemon_ram_reader.h"
 #endif
+#ifdef MGBA_POKEMON_RAM_DIAG_V12
+#include "pokemon_ram_diag_v12.h"
+#endif
 
-#if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
+#if defined(MGBA_POKEMON_RAM_DIAG_V12)
+#define BUILD_LABEL "MGBA-PS3-POKEMON-RAM-DIAGNOSTIC-V12-20261231"
+static char log_path[192];
+#elif defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
 #define BUILD_LABEL "MGBA-PS3-POKEMON-DEXNAV-WORLD-READER-V11-20261230"
 static char log_path[192];
 #elif defined(MGBA_POKEMON_BATTLE_LAYOUT_AUDIT_V9)
@@ -636,6 +642,9 @@ static int init_core(void) {
 #ifdef MGBA_POKEMON_RAM_READER
     pokemon_ram_reader_init(core, record);
 #endif
+#ifdef MGBA_POKEMON_RAM_DIAG_V12
+    pokemon_ram_diag_v12_init(core, record);
+#endif
     {
         char code[16] = "GAME_CODE=????\n";
         for (w = 0; w < 4; ++w)
@@ -1138,7 +1147,16 @@ int main(void) {
 #endif
     s32 module_result = sysModuleLoad(SYSMODULE_FS);
     if (module_result != SYSMODULE_OK && module_result != SYSMODULE_ERR_DUPLICATE) return 10;
-    #if defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
+    #if defined(MGBA_POKEMON_RAM_DIAG_V12)
+    (void)snprintf(log_path, sizeof(log_path),
+        "/dev_hdd0/tmp/mgba_ps3_pokemon_ram_diag_v12_20261231_%llu.txt",
+        (unsigned long long)sysGetSystemTime());
+    if (sysFsOpen(log_path, SYS_O_WRONLY | SYS_O_CREAT | SYS_O_TRUNC, &log_fd, 0, 0) != 0) return 11;
+    record(BUILD_LABEL "\n");
+    record("LOG_FILE_PATH=");
+    record(log_path);
+    record("\nSTAGE=MAIN_REACHED\n");
+    #elif defined(MGBA_POKEMON_DEXNAV_WORLD_READER_V11)
     (void)snprintf(log_path, sizeof(log_path),
         "/dev_hdd0/tmp/mgba_ps3_pokemon_dexnav_world_reader_v11_20261230_%llu.txt",
         (unsigned long long)sysGetSystemTime());
@@ -1309,11 +1327,19 @@ int main(void) {
         ++perf_window_frames;
         current ^= 1u;
         ++frame;
-        if ((frame % 600u) == 0) {
+        if ((frame % 300u) == 0) {
             log_number("FRAMES_EXECUTED", frame);
-#ifdef MGBA_POKEMON_RAM_READER
             ram_reader_start = sysGetSystemTime();
+#ifdef MGBA_POKEMON_RAM_READER
+#if !defined(MGBA_POKEMON_RAM_DIAG_V12)
             pokemon_ram_reader_sample(frame);
+#else
+            if ((frame % 600u) == 0) pokemon_ram_reader_sample(frame);
+#endif
+#endif
+#ifdef MGBA_POKEMON_RAM_DIAG_V12
+            pokemon_ram_diag_v12_sample(frame);
+#endif
             {
                 char timing_line[96];
                 (void)snprintf(timing_line, sizeof(timing_line),
@@ -1321,7 +1347,6 @@ int main(void) {
                     (unsigned long long)(sysGetSystemTime() - ram_reader_start));
                 record(timing_line);
             }
-#endif
         }
         if (perf_window_frames >= PERF_WINDOW_FRAMES) perf_log_window();
     }

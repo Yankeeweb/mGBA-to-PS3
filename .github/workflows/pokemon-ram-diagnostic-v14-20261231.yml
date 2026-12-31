@@ -67,7 +67,7 @@ jobs:
           cmake -S mgba -B mgba-build -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps3-ppu-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DM_CORE_GBA=ON -DM_CORE_GB=OFF -DUSE_PTHREADS=OFF
           cmake --build mgba-build --parallel 2 2>&1 | tee mgba-pokemon-ram-diagnostic-v14-core-build-${GITHUB_RUN_ID}.log
           test -s mgba-build/libmgba.a
-      - name: Build FAST + RSX GPU DexNav world-reader package
+      - name: Build FAST + RSX GPU V14 battle-lifecycle diagnostic package
         run: |
           set -euxo pipefail
           target="mgba_ps3_pokemon_ram_diagnostic_v14_${GITHUB_RUN_ID}"
@@ -83,7 +83,7 @@ jobs:
           readelf -h "mgba_ps3_pokemon_ram_diagnostic_v14_${GITHUB_RUN_ID}.elf" | tee mgba-pokemon-ram-diagnostic-v14-elf-header-${GITHUB_RUN_ID}.txt
           grep -q "ELF64" mgba-pokemon-ram-diagnostic-v14-elf-header-${GITHUB_RUN_ID}.txt
           grep -q "PowerPC64" mgba-pokemon-ram-diagnostic-v14-elf-header-${GITHUB_RUN_ID}.txt
-      - name: Upload uniquely named V14 DexNav artifacts
+      - name: Upload uniquely named V14 diagnostic artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mgba-ps3-pokemon-ram-diagnostic-v14-${{ github.run_id }}
@@ -116,7 +116,7 @@ jobs:
               f.write(f"Build run: {run_id}\\n")
               f.write("APPID: MGBA00032\\n\\n")
               f.write("Install the normal .pkg on a PS3 with HEN. The .gnpdrm.pkg is included as an alternative.\\n")
-              f.write("This is an experimental read-only DexNav world-reader build; keep your stable mGBA installation unchanged. It adds a corrected IWRAM address mapper, gMain.inBattle lifecycle tracking, Emerald species IDs through 411, and separately timed DexNav world-reader and RAM-diagnostic samples. It retains all-six-slot party reporting (empty slots explicit), party HP/status, Route 102/104 trainer defeat flags, visible/hidden item collection flags, and berry-tree records. It directly validates gBattleMons against the live party only while gMain.inBattle is set; stale battler RAM after battle exit is ignored. It does not write RAM or alter native saves. It does not write RAM or alter native saves.\\n")
+              f.write("This is an experimental read-only DexNav world-reader build; keep your stable mGBA installation unchanged. It adds a corrected IWRAM address mapper, gMain.inBattle lifecycle tracking, Emerald species IDs through 411, and separately timed DexNav world-reader and RAM-diagnostic samples. It retains all-six-slot party reporting (empty slots explicit), party HP/status, Route 102/104 trainer defeat flags, visible/hidden item collection flags, and berry-tree records. It directly validates gBattleMons against the live party only while gMain.inBattle is set; stale battler RAM after battle exit is ignored. It does not write RAM or alter native saves.\\n")
           files.append(f"{base}_INSTALL.txt")
           with open(f"{base}_SHA256SUMS.txt", "w", encoding="utf-8") as f:
               for path in files[:2]:

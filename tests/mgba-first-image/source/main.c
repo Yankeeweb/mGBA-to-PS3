@@ -1363,14 +1363,17 @@ int main(void) {
 #endif
 #endif
 #ifdef MGBA_POKEMON_RAM_DIAG_V14
-            ram_reader_start = sysGetSystemTime();
-            pokemon_ram_diag_v14_sample(frame);
-            {
-                char timing_line[112];
-                (void)snprintf(timing_line, sizeof(timing_line),
-                    "RAM_DIAGNOSTIC_V14_SAMPLE_DURATION_US=%llu\n",
-                    (unsigned long long)(sysGetSystemTime() - ram_reader_start));
-                record(timing_line);
+            /* Sample once per second; avoid per-frame RAM scans and log I/O. */
+            if ((frame % 60u) == 0u) {
+                ram_reader_start = sysGetSystemTime();
+                pokemon_ram_diag_v14_sample(frame);
+                {
+                    char timing_line[112];
+                    (void)snprintf(timing_line, sizeof(timing_line),
+                        "RAM_DIAGNOSTIC_V14_SAMPLE_DURATION_US=%llu\\n",
+                        (unsigned long long)(sysGetSystemTime() - ram_reader_start));
+                    record(timing_line);
+                }
             }
 #elif defined(MGBA_POKEMON_RAM_DIAG_V13)
             ram_reader_start = sysGetSystemTime();

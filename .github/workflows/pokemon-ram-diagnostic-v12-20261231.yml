@@ -4,11 +4,11 @@ on:
   push:
     branches: [ experiment/pokemon-ram-diagnostic-v12-20261231 ]
     paths:
-      - ".github/workflows/pokemon-ram-diagnostic-v12-20261230.yml"
+      - ".github/workflows/pokemon-ram-diagnostic-v12-20261231.yml"
       - "tests/mgba-first-image/**"
   pull_request:
     paths:
-      - ".github/workflows/pokemon-ram-diagnostic-v12-20261230.yml"
+      - ".github/workflows/pokemon-ram-diagnostic-v12-20261231.yml"
       - "tests/mgba-first-image/**"
 permissions:
   contents: read

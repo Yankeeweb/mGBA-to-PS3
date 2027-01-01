@@ -38,4 +38,7 @@ It does not write emulated RAM, alter native save data, add save states, or add 
 
 ## Validation status
 
-Code and workflow are committed to the experimental branch. A successful GitHub Actions build and a new PS3 console log are still required before V14 can be called compiled or validated.
+- **GitHub Actions build:** passed. Run `53055902274`, commit `cdec4d4a150bfa405d48867fb50a3d0dd70ef15c`.
+- **Artifact:** `mgba-ps3-pokemon-ram-diagnostic-v14-53055902274`, artifact ID `18367472804`, ZIP SHA-256 `59ec86034d7dee62019920c2230a6c485e97442ff95ee4c925a8a01450e8324c`.
+- **Package identity:** both generated PKGs contain content ID `UP0001-MGBA00032_00-0000000000000000`.
+- **Console validation:** pending. The `gMain` address/bit mapping and battle entry/exit behavior must be confirmed using the V14 log from the PS3. A successful build does not establish those runtime results.
